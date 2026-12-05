@@ -65,6 +65,12 @@ rotas.get('/contactos', async (pedido, resposta) => {
   resposta.json({ ok: true, dados: contactos });
 });
 
+// ---------- Pedidos de oracao (feitos no USSD) ----------
+rotas.get('/pedidos-oracao', async (pedido, resposta) => {
+  const pedidos = await consultar('SELECT * FROM pedidos_oracao ORDER BY criado_em DESC, id DESC');
+  resposta.json({ ok: true, dados: pedidos });
+});
+
 // ---------- Broadcast de SMS ----------
 rotas.post('/broadcast', async (pedido, resposta) => {
   const mensagem = tirarAcentos(String(pedido.body.mensagem || '')).trim();

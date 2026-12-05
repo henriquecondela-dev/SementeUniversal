@@ -36,7 +36,12 @@ async function guardarEnvio(contactoId, mensagem, tipo, sucesso) {
 
 // "João" -> "Joao": um acento faz o limite do SMS cair de 160 para 70
 function tirarAcentos(texto) {
-  return texto.normalize('NFD').replace(/\p{M}/gu, '');
+  return texto
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[\u201C\u201D\u00AB\u00BB]/g, '"') // aspas curvas e angulares
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u2013\u2014]/g, '-'); // travessoes
 }
 
 async function enviarBoasVindas(contacto) {

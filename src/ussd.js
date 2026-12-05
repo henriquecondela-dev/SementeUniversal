@@ -4,7 +4,8 @@
 const { consultar } = require('./bd');
 const { normalizarTelefone } = require('./telefone');
 const { enviarBoasVindas, enviarSmsPedido, tirarAcentos } = require('./sms');
-const { ussd: textos, sms: textosSms, conteudo } = require('./textos');
+const { ussd: textos, sms: textosSms, passagens } = require('./textos');
+const { buscarVersiculoDoDia, buscarResumoCulto, buscarDesafioDoDia, buscarPassagem } = require('./conteudo');
 
 const MAX_REGISTOS_NO_ECRA = 5;
 const MAX_ECRA = 160; // caracteres de um ecra USSD
@@ -37,6 +38,22 @@ function ecraComTexto(montar, texto) {
   const aMais = montar(texto).length - MAX_ECRA;
   if (aMais <= 0) return montar(texto);
   return montar(texto.slice(0, Math.max(0, texto.length - aMais - 3)).trimEnd() + '...');
+}
+
+// Parte um texto comprido em bocados que cabem num ecra, sem cortar palavras
+function partirEmPaginas(texto, tamanho) {
+  const paginas = [];
+  let actual = '';
+  for (const palavra of texto.split(/\s+/)) {
+    if (actual && (actual + ' ' + palavra).length > tamanho) {
+      paginas.push(actual);
+      actual = palavra;
+    } else {
+      actual = actual ? actual + ' ' + palavra : palavra;
+    }
+  }
+  if (actual) paginas.push(actual);
+  return paginas;
 }
 
 // 05/12/2026
@@ -76,13 +93,13 @@ async function tratarUssd(numeroQueMarcou, textoRecebido) {
   if (opcao === '1') return menuEvangelizacao(membro, resto);
   if (opcao === '9') return menuSair(membro, contactoActivo, resto);
 
+  if (opcao === '2') return menuBiblia(resto);
   if (opcao === '3') return menuVersiculo(telefone, resto);
   if (opcao === '4') return menuMensagens(telefone, resto);
   if (opcao === '5') return menuDesafio(resto);
+  if (opcao === '6') return menuOracao(telefone, membro || contactoActivo, resto);
+  if (opcao === '7') return menuIdioma(resto);
   if (opcao === '8' && resto.length === 0) return minhaConta(telefone, membro, contactoActivo);
-
-  // 2, 6 e 7: ainda por fazer
-  if (['2', '6', '7'].includes(opcao) && resto.length === 0) return continuar(textos.emBreve);
 
   return terminar(textos.opcaoInvalida);
 }
@@ -174,23 +191,44 @@ async function contarRegistos(membroId) {
   return { total: Number(linhas[0].total) || 0, activos: Number(linhas[0].activos) || 0 };
 }
 
-// ---------- 3. Versiculo do dia ----------
-function menuVersiculo(telefone, partes) {
-  const { referencia, texto } = conteudo.versiculoDoDia;
+// ---------- 2. Biblia (poucas passagens; as compridas vao em varios ecras) ----------
+async function menuBiblia(partes) {
+  if (partes.length === 0) return continuar(textos.menuBiblia(passagens.map((passagem) => passagem.nome)));
 
-  if (partes.length === 0) return continuar(ecraComTexto((t) => textos.versiculo(referencia, t), texto));
+  // Depois do numero da passagem, cada "1" e um "Mais" (ecra seguinte)
+  const [escolha, ...mais] = partes;
+  const passagem = passagens[Number(escolha) - 1];
+  if (!/^\d+$/.test(escolha) || !passagem || mais.some((parte) => parte !== '1')) return terminar(textos.opcaoInvalida);
+
+  const texto = await buscarPassagem(passagem);
+  if (!texto) return mais.length === 0 ? continuar(textos.passagemIndisponivel) : terminar(textos.opcaoInvalida);
+
+  const espaco = MAX_ECRA - textos.passagem(passagem.nome, '', true).length;
+  const paginas = partirEmPaginas(tirarAcentos(texto), espaco);
+  if (mais.length >= paginas.length) return terminar(textos.opcaoInvalida);
+
+  return continuar(textos.passagem(passagem.nome, paginas[mais.length], mais.length < paginas.length - 1));
+}
+
+// ---------- 3. Versiculo do dia ----------
+async function menuVersiculo(telefone, partes) {
+  const { referencia, texto, sms } = await buscarVersiculoDoDia();
+
+  if (partes.length === 0) return continuar(ecraComTexto((t) => textos.versiculo(referencia, t), tirarAcentos(texto)));
   if (partes.length === 1 && partes[0] === '1') {
-    return terminar(textos.versiculoEnviado, () => enviarSmsPedido(telefone, textosSms.versiculoDoDia(referencia, texto)));
+    return terminar(textos.versiculoEnviado, () =>
+      enviarSmsPedido(telefone, sms || textosSms.versiculoDoDia(referencia, texto))
+    );
   }
   return terminar(textos.opcaoInvalida);
 }
 
 // ---------- 4. Mensagens ----------
-function menuMensagens(telefone, partes) {
-  const { resumo } = conteudo.ultimoCulto;
+async function menuMensagens(telefone, partes) {
+  const { resumo } = await buscarResumoCulto();
 
   if (partes.length === 0) return continuar(textos.menuMensagens);
-  if (partes.length === 1 && partes[0] === '1') return continuar(ecraComTexto(textos.resumoCulto, resumo));
+  if (partes.length === 1 && partes[0] === '1') return continuar(ecraComTexto(textos.resumoCulto, tirarAcentos(resumo)));
   if (partes.length === 1 && partes[0] === '2') {
     return terminar(textos.resumoEnviado, () => enviarSmsPedido(telefone, textosSms.resumoCulto(resumo)));
   }
@@ -198,8 +236,8 @@ function menuMensagens(telefone, partes) {
 }
 
 // ---------- 5. Desafio do dia ----------
-function menuDesafio(partes) {
-  const { pergunta, opcoes, certa } = conteudo.desafioDoDia;
+async function menuDesafio(partes) {
+  const { pergunta, opcoes, certa, referencia } = await buscarDesafioDoDia();
 
   if (partes.length === 0) return continuar(textos.desafio(pergunta, opcoes));
 
@@ -207,7 +245,33 @@ function menuDesafio(partes) {
   if (partes.length > 1 || !Number.isInteger(escolha) || escolha < 1 || escolha > opcoes.length) {
     return terminar(textos.opcaoInvalida);
   }
-  return continuar(escolha === certa ? textos.desafioCerto : textos.desafioErrado(opcoes[certa - 1]));
+  return continuar(
+    escolha === certa ? textos.desafioCerto(referencia) : textos.desafioErrado(opcoes[certa - 1], referencia)
+  );
+}
+
+// ---------- 6. Oracao: a pessoa pede para a equipa lhe ligar ----------
+async function menuOracao(telefone, conta, partes) {
+  if (partes.length === 0) return continuar(textos.confirmarOracao);
+  if (partes.length > 1 || partes[0] !== '1') return terminar(textos.opcaoInvalida);
+
+  // Um pedido por atender de cada vez, para a equipa nao ver repetidos
+  const porAtender = await consultar("SELECT id FROM pedidos_oracao WHERE telefone = ? AND estado = 'novo' LIMIT 1", [
+    telefone,
+  ]);
+  if (porAtender.length > 0) return terminar(textos.oracaoJaPedida);
+
+  await consultar('INSERT INTO pedidos_oracao (nome, telefone) VALUES (?, ?)', [conta.nome, telefone]);
+  return terminar(textos.oracaoGuardada);
+}
+
+// ---------- 7. Idioma (por agora so Portugues) ----------
+function menuIdioma(partes) {
+  if (partes.length === 0) return continuar(textos.menuIdioma);
+  if (partes.length > 1) return terminar(textos.opcaoInvalida);
+  if (partes[0] === '1') return continuar(textos.idiomaPortugues);
+  if (['2', '3', '4'].includes(partes[0])) return continuar(textos.emBreve);
+  return terminar(textos.opcaoInvalida);
 }
 
 // ---------- 8. Minha conta ----------
