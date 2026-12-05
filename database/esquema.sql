@@ -56,3 +56,12 @@ CREATE TABLE IF NOT EXISTS chamadas (
   FOREIGN KEY (contacto_id) REFERENCES contactos (id),
   FOREIGN KEY (audio_id) REFERENCES audios (id)
 );
+
+-- Pedidos de oracao feitos pelo USSD: a equipa liga de volta
+CREATE TABLE IF NOT EXISTS pedidos_oracao (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nome VARCHAR(100) NOT NULL,
+  telefone VARCHAR(20) NOT NULL,
+  estado ENUM('novo', 'atendido') NOT NULL DEFAULT 'novo',
+  criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

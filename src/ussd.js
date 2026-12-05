@@ -3,10 +3,11 @@
 // Os textos dos ecras estao todos em textos.js.
 const { consultar } = require('./bd');
 const { normalizarTelefone } = require('./telefone');
-const { enviarBoasVindas, tirarAcentos } = require('./sms');
-const { ussd: textos } = require('./textos');
+const { enviarBoasVindas, enviarSmsPedido, tirarAcentos } = require('./sms');
+const { ussd: textos, sms: textosSms, conteudo } = require('./textos');
 
 const MAX_REGISTOS_NO_ECRA = 5;
+const MAX_ECRA = 160; // caracteres de um ecra USSD
 
 // CON = a sessao continua (espera resposta); END = a sessao acaba
 const continuar = (texto, depois) => ({ texto: `CON ${texto}`, depois });
@@ -29,6 +30,20 @@ async function sairDoServico(contactoId) {
 // O membro que sai deixa de poder registar. So a equipa o reactiva (PATCH /api/membros/:id).
 async function desactivarMembro(membroId) {
   await consultar('UPDATE membros SET activo = 0 WHERE id = ?', [membroId]);
+}
+
+// Corta o texto (com "...") para o ecra inteiro caber no telefone. "montar" faz o ecra a partir do texto.
+function ecraComTexto(montar, texto) {
+  const aMais = montar(texto).length - MAX_ECRA;
+  if (aMais <= 0) return montar(texto);
+  return montar(texto.slice(0, Math.max(0, texto.length - aMais - 3)).trimEnd() + '...');
+}
+
+// 05/12/2026
+function formatarData(data) {
+  const d = new Date(data);
+  const doisDigitos = (n) => String(n).padStart(2, '0');
+  return `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
 // "0" volta ao ecra anterior: tira o ultimo passo. Ex.: "1*1*0" fica "1" (menu Evangelizacao).
@@ -61,8 +76,13 @@ async function tratarUssd(numeroQueMarcou, textoRecebido) {
   if (opcao === '1') return menuEvangelizacao(membro, resto);
   if (opcao === '9') return menuSair(membro, contactoActivo, resto);
 
-  // 2 a 8: ainda por fazer
-  if (['2', '3', '4', '5', '6', '7', '8'].includes(opcao) && resto.length === 0) return continuar(textos.emBreve);
+  if (opcao === '3') return menuVersiculo(telefone, resto);
+  if (opcao === '4') return menuMensagens(telefone, resto);
+  if (opcao === '5') return menuDesafio(resto);
+  if (opcao === '8' && resto.length === 0) return minhaConta(telefone, membro, contactoActivo);
+
+  // 2, 6 e 7: ainda por fazer
+  if (['2', '6', '7'].includes(opcao) && resto.length === 0) return continuar(textos.emBreve);
 
   return terminar(textos.opcaoInvalida);
 }
@@ -152,6 +172,49 @@ async function contarRegistos(membroId) {
     [membroId]
   );
   return { total: Number(linhas[0].total) || 0, activos: Number(linhas[0].activos) || 0 };
+}
+
+// ---------- 3. Versiculo do dia ----------
+function menuVersiculo(telefone, partes) {
+  const { referencia, texto } = conteudo.versiculoDoDia;
+
+  if (partes.length === 0) return continuar(ecraComTexto((t) => textos.versiculo(referencia, t), texto));
+  if (partes.length === 1 && partes[0] === '1') {
+    return terminar(textos.versiculoEnviado, () => enviarSmsPedido(telefone, textosSms.versiculoDoDia(referencia, texto)));
+  }
+  return terminar(textos.opcaoInvalida);
+}
+
+// ---------- 4. Mensagens ----------
+function menuMensagens(telefone, partes) {
+  const { resumo } = conteudo.ultimoCulto;
+
+  if (partes.length === 0) return continuar(textos.menuMensagens);
+  if (partes.length === 1 && partes[0] === '1') return continuar(ecraComTexto(textos.resumoCulto, resumo));
+  if (partes.length === 1 && partes[0] === '2') {
+    return terminar(textos.resumoEnviado, () => enviarSmsPedido(telefone, textosSms.resumoCulto(resumo)));
+  }
+  return terminar(textos.opcaoInvalida);
+}
+
+// ---------- 5. Desafio do dia ----------
+function menuDesafio(partes) {
+  const { pergunta, opcoes, certa } = conteudo.desafioDoDia;
+
+  if (partes.length === 0) return continuar(textos.desafio(pergunta, opcoes));
+
+  const escolha = Number(partes[0]);
+  if (partes.length > 1 || !Number.isInteger(escolha) || escolha < 1 || escolha > opcoes.length) {
+    return terminar(textos.opcaoInvalida);
+  }
+  return continuar(escolha === certa ? textos.desafioCerto : textos.desafioErrado(opcoes[certa - 1]));
+}
+
+// ---------- 8. Minha conta ----------
+function minhaConta(telefone, membro, contactoActivo) {
+  const conta = membro || contactoActivo;
+  const tipo = membro ? textos.tipoMembro : textos.tipoContacto;
+  return continuar(textos.minhaConta(conta.nome.slice(0, 40), telefone, tipo, formatarData(conta.criado_em)));
 }
 
 // ---------- 9. Sair (com confirmacao) ----------

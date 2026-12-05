@@ -48,6 +48,14 @@ async function enviarBoasVindas(contacto) {
   await guardarEnvio(contacto.id, mensagem, 'boas_vindas', resultado[contacto.telefone] === true);
 }
 
+// SMS que a propria pessoa pediu no USSD (versiculo, resumo do culto).
+// Nao fica em sms_enviados: essa tabela so aceita os tipos boas_vindas e broadcast.
+async function enviarSmsPedido(telefone, texto) {
+  const mensagem = tirarAcentos(texto).slice(0, LIMITE_SMS);
+  const resultado = await enviarSms([telefone], mensagem);
+  console.log(`[sms] pedido por USSD para ${telefone}: ${resultado[telefone] === true ? 'enviado' : 'falhou'}`);
+}
+
 // Envia a mensagem a todos os contactos activos, em lotes. Devolve o resumo.
 async function enviarBroadcast(texto) {
   const mensagem = texto + RODAPE_SAIR;
@@ -72,4 +80,4 @@ async function enviarBroadcast(texto) {
   return { total: contactos.length, enviados, falhados: contactos.length - enviados };
 }
 
-module.exports = { enviarBoasVindas, enviarBroadcast, tirarAcentos, LIMITE_BROADCAST };
+module.exports = { enviarBoasVindas, enviarBroadcast, enviarSmsPedido, tirarAcentos, LIMITE_BROADCAST };

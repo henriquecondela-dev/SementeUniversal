@@ -4,8 +4,31 @@
 const config = require('./config');
 
 const VOLTAR = '0. Voltar';
+const POR_DEFINIR = 'texto por definir';
+
+// =====================================================================
+// CONTEUDO DO DIA: e aqui que a equipa troca os textos.
+// No ecra do telefone cabem cerca de 100 caracteres de texto; o que passar e cortado com "...".
+// No SMS cabem 160 caracteres no total.
+// =====================================================================
+const conteudo = {
+  versiculoDoDia: {
+    referencia: POR_DEFINIR, // ex.: 'Joao 3:16'
+    texto: POR_DEFINIR,
+  },
+  ultimoCulto: {
+    resumo: POR_DEFINIR,
+  },
+  desafioDoDia: {
+    pergunta: POR_DEFINIR,
+    opcoes: [POR_DEFINIR, POR_DEFINIR, POR_DEFINIR],
+    certa: 1, // numero da opcao certa: 1, 2 ou 3
+  },
+};
 
 module.exports = {
+  conteudo,
+
   ussd: {
     // ---------- Geral ----------
     menuPrincipal:
@@ -33,6 +56,27 @@ module.exports = {
     estatisticas: (total, activos, sairam) =>
       `Estatisticas\nRegistaste: ${total}\nActivos: ${activos}\nSairam: ${sairam}\n${VOLTAR}`,
 
+    // ---------- 3. Versiculo do dia ----------
+    versiculo: (referencia, texto) => `Versiculo do dia\n${referencia}\n${texto}\n1. Receber por SMS\n${VOLTAR}`,
+    versiculoEnviado: 'Vais receber o versiculo do dia por SMS.',
+
+    // ---------- 4. Mensagens ----------
+    menuMensagens: `Mensagens\n1. Ler resumo do ultimo culto\n2. Receber resumo por SMS\n${VOLTAR}`,
+    resumoCulto: (resumo) => `Ultimo culto\n${resumo}\n${VOLTAR}`,
+    resumoEnviado: 'Vais receber o resumo do ultimo culto por SMS.',
+
+    // ---------- 5. Desafios ----------
+    desafio: (pergunta, opcoes) =>
+      `Desafio do dia\n${pergunta}\n${opcoes.map((opcao, i) => `${i + 1}. ${opcao}`).join('\n')}\n${VOLTAR}`,
+    desafioCerto: `Certo! Parabens.\n${VOLTAR}`,
+    desafioErrado: (respostaCerta) => `Errado. A resposta certa e: ${respostaCerta}\n${VOLTAR}`,
+
+    // ---------- 8. Minha conta ----------
+    minhaConta: (nome, numero, tipo, desde) =>
+      `Minha conta\nNome: ${nome}\nNumero: ${numero}\nTipo: ${tipo}\nDesde: ${desde}\n${VOLTAR}`,
+    tipoMembro: 'Membro',
+    tipoContacto: 'Contacto',
+
     // ---------- 9. Sair ----------
     confirmarSairMembro: `Queres sair? Deixas de ser membro e de receber mensagens.\n1. Sim, sair\n${VOLTAR}`,
     confirmarSairContacto: `Queres sair? Deixas de receber mensagens.\n1. Sim, sair\n${VOLTAR}`,
@@ -44,5 +88,8 @@ module.exports = {
       `Ola ${nome}, es bem-vindo(a) a Semente Universal. Vais receber a Palavra no teu telefone. Para sair marca ${config.codigoUssd} e escolhe 9.`,
     // Vai no fim de cada SMS enviado a todos
     rodapeSair: ` Sair: marca ${config.codigoUssd} opcao 9`,
+    // Pedidos pela propria pessoa no USSD
+    versiculoDoDia: (referencia, texto) => `Versiculo do dia - ${referencia}: ${texto}`,
+    resumoCulto: (resumo) => `Semente Universal, ultimo culto: ${resumo}`,
   },
 };
