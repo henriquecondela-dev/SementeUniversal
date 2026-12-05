@@ -1,14 +1,14 @@
 // Envio de SMS: boas-vindas (uma pessoa) e broadcast (todos os contactos activos).
 const { sms } = require('./africastalking');
 const { consultar } = require('./bd');
-const config = require('./config');
+const { sms: textos } = require('./textos');
 
 const TAMANHO_LOTE = 100; // numeros por pedido a Africa's Talking
 const CODIGOS_SUCESSO = [100, 101, 102]; // Processed, Sent, Queued
 const LIMITE_SMS = 160; // caracteres de um SMS sem acentos
 
 // Vai no fim de cada broadcast, para a pessoa saber como sair
-const RODAPE_SAIR = ` Sair: marca ${config.codigoUssd} opcao 9`;
+const RODAPE_SAIR = textos.rodapeSair;
 const LIMITE_BROADCAST = LIMITE_SMS - RODAPE_SAIR.length; // o que sobra para o texto da equipa
 
 // Envia uma mensagem para varios numeros e devolve { '+258...': true/false }
@@ -39,15 +39,11 @@ function tirarAcentos(texto) {
   return texto.normalize('NFD').replace(/\p{M}/gu, '');
 }
 
-function textoBoasVindas(nome) {
-  return `Ola ${nome}, es bem-vindo(a) a Semente Universal. Vais receber a Palavra no teu telefone. Para sair marca ${config.codigoUssd} e escolhe 9.`;
-}
-
 async function enviarBoasVindas(contacto) {
   // Corta o nome se for preciso, para a mensagem caber num so SMS
-  const espacoParaNome = LIMITE_SMS - textoBoasVindas('').length;
+  const espacoParaNome = LIMITE_SMS - textos.boasVindas('').length;
   const nome = tirarAcentos(contacto.nome).slice(0, espacoParaNome).trim();
-  const mensagem = textoBoasVindas(nome);
+  const mensagem = textos.boasVindas(nome);
   const resultado = await enviarSms([contacto.telefone], mensagem);
   await guardarEnvio(contacto.id, mensagem, 'boas_vindas', resultado[contacto.telefone] === true);
 }
