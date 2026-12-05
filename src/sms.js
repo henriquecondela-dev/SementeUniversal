@@ -5,6 +5,7 @@ const config = require('./config');
 
 const TAMANHO_LOTE = 100; // numeros por pedido a Africa's Talking
 const CODIGOS_SUCESSO = [100, 101, 102]; // Processed, Sent, Queued
+const LIMITE_SMS = 160; // caracteres de um SMS sem acentos
 
 // Envia uma mensagem para varios numeros e devolve { '+258...': true/false }
 async function enviarSms(numeros, mensagem) {
@@ -29,8 +30,20 @@ async function guardarEnvio(contactoId, mensagem, tipo, sucesso) {
   ]);
 }
 
+// "João" -> "Joao": um acento faz o limite do SMS cair de 160 para 70
+function tirarAcentos(texto) {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+function textoBoasVindas(nome) {
+  return `Ola ${nome}, es bem-vindo(a) a Semente Universal. Vais receber a Palavra no teu telefone. Para sair marca ${config.codigoUssd} e escolhe 9.`;
+}
+
 async function enviarBoasVindas(contacto) {
-  const mensagem = `Ola ${contacto.nome}, es bem-vindo(a) a Semente Universal. Vais receber a Palavra no teu telefone. Para sair marca ${config.codigoUssd} e escolhe 9.`;
+  // Corta o nome se for preciso, para a mensagem caber num so SMS
+  const espacoParaNome = LIMITE_SMS - textoBoasVindas('').length;
+  const nome = tirarAcentos(contacto.nome).slice(0, espacoParaNome).trim();
+  const mensagem = textoBoasVindas(nome);
   const resultado = await enviarSms([contacto.telefone], mensagem);
   await guardarEnvio(contacto.id, mensagem, 'boas_vindas', resultado[contacto.telefone] === true);
 }
