@@ -2,7 +2,7 @@
 // A Africa's Talking envia phoneNumber (quem marcou) e text (tudo o que escreveu, separado por *).
 const { consultar } = require('./bd');
 const { normalizarTelefone } = require('./telefone');
-const { enviarBoasVindas } = require('./sms');
+const { enviarBoasVindas, tirarAcentos } = require('./sms');
 
 async function buscarMembro(telefone) {
   const linhas = await consultar('SELECT * FROM membros WHERE telefone = ? AND activo = 1', [telefone]);
@@ -16,6 +16,11 @@ async function buscarContacto(telefone) {
 
 async function sairDoServico(contactoId) {
   await consultar("UPDATE contactos SET estado = 'inactivo', saiu_em = NOW() WHERE id = ?", [contactoId]);
+}
+
+// O membro que sai deixa de poder registar. So a equipa o reactiva (PATCH /api/membros/:id).
+async function desactivarMembro(membroId) {
+  await consultar('UPDATE membros SET activo = 0 WHERE id = ?', [membroId]);
 }
 
 // Devolve { texto, depois }. "depois" corre so depois de responder, porque a sessao USSD fecha se demorarmos.
@@ -32,21 +37,33 @@ async function tratarUssd(numeroQueMarcou, textoRecebido) {
       return { texto: 'CON Semente Universal\n1. Registar contacto\n9. Sair do servico' };
     }
 
-    const [opcao, nome, numero] = partes;
+    const [opcao, nome, numero, aceitou] = partes;
 
     if (opcao === '9' && partes.length === 1) {
+      await desactivarMembro(membro.id);
       if (contacto && contacto.estado === 'activo') await sairDoServico(contacto.id);
-      return { texto: 'END Ate ja. Deus te abencoe.' };
+      return { texto: 'END Saiste da Semente Universal. Deus te abencoe.' };
     }
 
-    if (opcao !== '1' || partes.length > 3) return { texto: 'END Opcao invalida. Tenta de novo.' };
+    if (opcao !== '1' || partes.length > 4) return { texto: 'END Opcao invalida. Tenta de novo.' };
     if (partes.length === 1) return { texto: 'CON Nome da pessoa:' };
 
     const nomeLimpo = nome.trim();
     if (nomeLimpo.length < 2 || nomeLimpo.length > 50) return { texto: 'END Nome invalido. Tenta de novo.' };
     if (partes.length === 2) return { texto: 'CON Numero da pessoa:' };
 
-    return registarContacto(membro, nomeLimpo, numero);
+    const telefoneDaPessoa = normalizarTelefone(numero);
+    if (!telefoneDaPessoa) return { texto: 'END Numero invalido. Usa o formato 84xxxxxxx.' };
+
+    const existente = await buscarContacto(telefoneDaPessoa);
+    if (existente && existente.estado === 'activo') return { texto: 'END Este numero ja esta registado.' };
+
+    // Consentimento: so registamos quem aceitou receber as mensagens
+    if (partes.length === 3) return { texto: 'CON A pessoa aceitou receber SMS e chamadas?\n1. Sim\n2. Nao' };
+    if (aceitou === '2') return { texto: 'END Registo cancelado. So registamos quem aceita.' };
+    if (aceitou !== '1') return { texto: 'END Opcao invalida. Tenta de novo.' };
+
+    return registarContacto(membro, nomeLimpo, telefoneDaPessoa, existente);
   }
 
   // ---------- Contacto activo ----------
@@ -63,13 +80,8 @@ async function tratarUssd(numeroQueMarcou, textoRecebido) {
   return { texto: 'END Este numero nao esta registado na Semente Universal. Fala com a tua igreja.' };
 }
 
-async function registarContacto(membro, nome, numeroEscrito) {
-  const telefone = normalizarTelefone(numeroEscrito);
-  if (!telefone) return { texto: 'END Numero invalido. Usa o formato 84xxxxxxx.' };
-
-  const existente = await buscarContacto(telefone);
-  if (existente && existente.estado === 'activo') return { texto: 'END Este numero ja esta registado.' };
-
+// So chega aqui depois do consentimento. "existente" e o contacto que saiu antes (ou nada).
+async function registarContacto(membro, nome, telefone, existente) {
   let contactoId;
   if (existente) {
     // Saiu antes e foi registado de novo: volta a activo
@@ -102,7 +114,8 @@ async function rotaUssd(pedido, resposta) {
     resultado = { texto: 'END Erro temporario. Tenta mais tarde.' };
   }
 
-  resposta.type('text/plain').send(resultado.texto);
+  // Sem acentos: o nome escrito pelo membro pode traze-los
+  resposta.type('text/plain').send(tirarAcentos(resultado.texto));
 
   if (resultado.depois) {
     resultado.depois().catch((erro) => console.error('[ussd] erro depois do registo:', erro));

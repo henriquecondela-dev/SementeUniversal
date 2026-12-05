@@ -4,7 +4,7 @@ const express = require('express');
 const multer = require('multer');
 const { consultar } = require('./bd');
 const { normalizarTelefone } = require('./telefone');
-const { enviarBroadcast } = require('./sms');
+const { enviarBroadcast, tirarAcentos, LIMITE_BROADCAST } = require('./sms');
 const { ligarParaTodos } = require('./voz');
 const config = require('./config');
 
@@ -67,9 +67,19 @@ rotas.get('/contactos', async (pedido, resposta) => {
 
 // ---------- Broadcast de SMS ----------
 rotas.post('/broadcast', async (pedido, resposta) => {
-  const mensagem = (pedido.body.mensagem || '').trim();
+  const mensagem = tirarAcentos(String(pedido.body.mensagem || '')).trim();
   if (!mensagem) return resposta.status(400).json({ ok: false, erro: 'A mensagem e obrigatoria' });
-  if (mensagem.length > 160) return resposta.status(400).json({ ok: false, erro: 'Maximo 160 caracteres' });
+  // Emojis e outros simbolos fazem o limite do SMS cair para 70
+  if (/[^\n\x20-\x7E]/.test(mensagem)) {
+    return resposta.status(400).json({ ok: false, erro: 'A mensagem tem simbolos nao permitidos (ex.: emojis)' });
+  }
+  // O limite ja conta com o rodape "Sair: ..." que juntamos no fim
+  if (mensagem.length > LIMITE_BROADCAST) {
+    return resposta.status(400).json({
+      ok: false,
+      erro: `Maximo ${LIMITE_BROADCAST} caracteres (o resto do SMS diz como sair)`,
+    });
+  }
 
   const resumo = await enviarBroadcast(mensagem);
   resposta.json({ ok: true, dados: resumo });

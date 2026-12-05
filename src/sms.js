@@ -7,6 +7,10 @@ const TAMANHO_LOTE = 100; // numeros por pedido a Africa's Talking
 const CODIGOS_SUCESSO = [100, 101, 102]; // Processed, Sent, Queued
 const LIMITE_SMS = 160; // caracteres de um SMS sem acentos
 
+// Vai no fim de cada broadcast, para a pessoa saber como sair
+const RODAPE_SAIR = ` Sair: marca ${config.codigoUssd} opcao 9`;
+const LIMITE_BROADCAST = LIMITE_SMS - RODAPE_SAIR.length; // o que sobra para o texto da equipa
+
 // Envia uma mensagem para varios numeros e devolve { '+258...': true/false }
 async function enviarSms(numeros, mensagem) {
   const resultado = {};
@@ -49,7 +53,8 @@ async function enviarBoasVindas(contacto) {
 }
 
 // Envia a mensagem a todos os contactos activos, em lotes. Devolve o resumo.
-async function enviarBroadcast(mensagem) {
+async function enviarBroadcast(texto) {
+  const mensagem = texto + RODAPE_SAIR;
   const contactos = await consultar("SELECT id, telefone FROM contactos WHERE estado = 'activo'");
   let enviados = 0;
 
@@ -71,4 +76,4 @@ async function enviarBroadcast(mensagem) {
   return { total: contactos.length, enviados, falhados: contactos.length - enviados };
 }
 
-module.exports = { enviarBoasVindas, enviarBroadcast };
+module.exports = { enviarBoasVindas, enviarBroadcast, tirarAcentos, LIMITE_BROADCAST };
