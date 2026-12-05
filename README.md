@@ -44,9 +44,11 @@ src/
   bd.js              ligacao ao MySQL + funcao consultar()
   africastalking.js  liga a Africa's Talking (SMS e voz)
   telefone.js        normaliza numeros para +258...
-  ussd.js            menus USSD (todas as opcoes)
+  ussd.js            menus USSD (todas as opcoes, menos a Biblia)
+  biblia.js          menu Biblia: escolher livro, ler, seguinte/anterior, guardar o lugar
+  livros.js          lista dos 66 livros da Biblia (codigo e nome)
   textos.js          TODOS os textos do USSD e dos SMS, e o conteudo do dia
-  conteudo.js        le versiculo, resumo, desafio e Biblia da base de dados (so leitura)
+  conteudo.js        le versiculo, resumo e desafio da base de dados (so leitura)
   sms.js             boas-vindas, broadcast e SMS pedidos no USSD
   voz.js             chamadas e callback de voz
   equipa.js          rotas /api da equipa
@@ -76,6 +78,7 @@ public/audios/       MP3 carregados
 | PATCH | /api/membros/:id | `{ "activo": false }` tira o acesso |
 | GET | /api/contactos | Lista contactos e quem os registou |
 | GET | /api/pedidos-oracao | Lista os pedidos de oração feitos no USSD |
+| GET | /api/resumo | Totais: membros activos, contactos activos e que saíram, pedidos de oração e SMS |
 | POST | /api/broadcast | SMS a todos os activos `{ "mensagem" }`. O SMS acaba com "Sair: marca (código) opcao 9", por isso o texto tem um limite menor que 160 (a API diz qual) |
 | POST | /api/audios | Upload MP3 (form-data: `ficheiro`, `titulo`) |
 | GET | /api/audios | Lista áudios |
@@ -90,21 +93,25 @@ Só entra quem é membro activo ou contacto activo. Um número desconhecido não
 
 | Opção | O que faz |
 | --- | --- |
-| 1. Evangelizacao | Só membros: Registar pessoa (nome, número e consentimento), Meus registos, Estatisticas |
-| 2. Biblia | Poucas passagens (lista em `src/textos.js`); o texto vem da tabela `biblia_versiculos` |
+| 1. Evangelizacao | Só membros: Registar pessoa (nome, número e consentimento), Pessoas que acompanho (nome e número dos activos), Estatisticas |
+| 2. Biblia | Continuar onde ficou, ou Escolher livro: testamento → livro (7 por ecrã, `8. Mais`) → capítulo → versículo. Depois `1. Seguinte` e `2. Anterior`. O texto vem da tabela `biblia_versiculos` (português) |
 | 3. Versiculo do dia | Ler no ecrã ou receber por SMS |
-| 4. Mensagens | Resumo do último culto, no ecrã ou por SMS |
-| 5. Desafios | Uma pergunta por dia (tabela `quiz_perguntas`), com resposta certa ou errada |
-| 6. Oracao | Pede para a equipa ligar; fica na tabela `pedidos_oracao` |
+| 4. Mensagens | Resumo do último culto (ecrã ou SMS) e Mensagem de esperança (ecrã ou SMS) |
+| 5. Desafios | Desafio do dia (tabela `quiz_perguntas`; a primeira resposta é a que conta) e Minha pontuação |
+| 6. Oracao | Pedir que a equipa ligue (tabela `pedidos_oracao`) e ver o estado do pedido |
 | 7. Idioma | Só Português; os outros mostram "Disponivel em breve" |
-| 8. Minha conta | Nome, número, tipo e data de registo |
+| 8. Minha conta | Ver os meus dados e Cancelar a conta (com confirmação) |
 | 9. Sair | Com confirmação. O membro fica inactivo e deixa de receber mensagens |
 
 Em todos os ecrãs, `0` volta ao ecrã anterior.
 
+O lugar na Bíblia fica na tabela `leituras` e as respostas dos desafios em `quiz_respostas`. Estas tabelas só aceitam contactos: um membro que nunca foi registado como contacto pode ler e responder, mas o lugar e a pontuação não ficam guardados.
+
+Quando a pessoa pede um SMS, o USSD só responde "SMS enviado" se a Africa's Talking o aceitar; senão diz que não foi possível.
+
 ### Mudar os textos
 
-Todos os textos estão em `src/textos.js`. O versículo do dia e o resumo do culto vêm da tabela `conteudos` (o mais recente com estado `aprovado`); se não houver, usa-se o bloco "CONTEUDO DO DIA" do `src/textos.js`. O desafio vem de `quiz_perguntas`, com a mesma regra.
+Todos os textos estão em `src/textos.js`. O versículo do dia e o resumo do culto vêm da tabela `conteudos` (o mais recente com estado `aprovado`); se não houver, usa-se o bloco "CONTEUDO DO DIA" do `src/textos.js`. O desafio vem de `quiz_perguntas`, com a mesma regra. As mensagens de esperança estão só no `src/textos.js` (uma por dia, pela ordem).
 
 ## Testar o USSD sem o simulador
 
@@ -121,7 +128,8 @@ O `text` junta tudo o que a pessoa escreveu, separado por `*`: `""` = menu princ
 
 - Os textos de USSD e SMS não têm acentos de propósito: um acento faz o limite do SMS cair de 160 para 70 caracteres. A API tira os acentos sozinha (João → Joao).
 - Cada ecrã USSD tem no máximo 160 caracteres. Textos compridos são cortados ou divididos em vários ecrãs ("1. Mais").
-- As tabelas `biblia_versiculos`, `conteudos`, `quiz_perguntas`, `quiz_respostas` e `leituras` existem na base de dados online mas ainda não estão no `database/esquema.sql`. A API só lê as três primeiras.
+- As tabelas `biblia_versiculos`, `conteudos`, `quiz_perguntas`, `quiz_respostas` e `leituras` existem na base de dados online mas ainda não estão no `database/esquema.sql`. A API lê as três primeiras e escreve só o lugar da leitura (`leituras`) e as respostas (`quiz_respostas`).
+- O "Continuar" da Bíblia usa o `sessionId` que a Africa's Talking envia. Nos testes com `curl`, enviar também `--data-urlencode "sessionId=teste1"`.
 - Os SMS pedidos no USSD (versículo, resumo) não ficam na tabela `sms_enviados`.
 - `MODO_TELEFONE=qualquer` aceita números de outros países (o simulador pode usá-los). Para uso real, `mz`.
 - Os nomes `phoneNumber`, `text`, `isActive`, `sessionId` e `durationInSeconds` são da Africa's Talking e não podem mudar.
