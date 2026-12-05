@@ -26,4 +26,8 @@ module.exports = {
   segredoCallback: process.env.SEGREDO_CALLBACK,
   modoTelefone: process.env.MODO_TELEFONE === 'mz' ? 'mz' : 'qualquer',
   codigoUssd: process.env.CODIGO_USSD || '*384*123#',
+  // Pagina de demonstracao "Semente Voz" (/demo): so existe com DEMO_ATIVA=true
+  demoAtiva: process.env.DEMO_ATIVA === 'true',
+  // Numero ficticio usado pela pagina. Fica aqui no servidor: o navegador nao escolhe outro.
+  demoTelefone: '+258840000900',
 };

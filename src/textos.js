@@ -34,6 +34,14 @@ module.exports = {
   conteudo,
 
   ussd: {
+    // ---------- Primeiro ecra: como a pessoa quer usar o servico ----------
+    ecraInicial: 'Semente Universal\n1. Ler (texto)\n2. Ouvir (audio)\n3. Modo simples\n0. Sair',
+    // No simulador da Africa's Talking nao ha som
+    audioSoNaPagina: `O audio demonstra-se na pagina Semente Voz. Aqui usa 1. Ler.\n${VOLTAR}`,
+    menuSimples: `Modo simples\n1. Biblia\n2. Versiculo do dia\n3. Oracao\n9. Sair\n${VOLTAR}`,
+    ateBreve: 'Ate breve. Deus te abencoe.',
+    smsNaDemonstracao: 'Na demonstracao nao se enviam SMS.',
+
     // ---------- Geral ----------
     menuPrincipal:
       'Semente Universal\n1. Evangelizacao\n2. Biblia\n3. Versiculo do dia\n4. Mensagens\n5. Desafios\n6. Oracao\n7. Idioma\n8. Minha conta\n9. Sair',

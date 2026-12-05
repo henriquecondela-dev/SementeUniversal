@@ -49,6 +49,8 @@ src/
   livros.js          lista dos 66 livros da Biblia (codigo e nome)
   textos.js          TODOS os textos do USSD e dos SMS, e o conteudo do dia
   conteudo.js        le versiculo, resumo e desafio da base de dados (so leitura)
+  fala.js            transforma qualquer ecra USSD em texto para ser falado
+  demo.js            pagina de demonstracao "Semente Voz" (/demo)
   sms.js             boas-vindas, broadcast e SMS pedidos no USSD
   voz.js             chamadas e callback de voz
   equipa.js          rotas /api da equipa
@@ -56,6 +58,7 @@ database/
   esquema.sql        tabelas
   dados-teste.sql    membros de teste
 public/audios/       MP3 carregados
+public/demo/         pagina "Semente Voz" (um so ficheiro HTML)
 ```
 
 ## Ligar ao sandbox
@@ -77,6 +80,8 @@ public/audios/       MP3 carregados
 | GET | /api/membros | Lista membros |
 | PATCH | /api/membros/:id | `{ "activo": false }` tira o acesso |
 | GET | /api/contactos | Lista contactos e quem os registou |
+| GET | /demo | Página "Semente Voz" (só com `DEMO_ATIVA=true`) |
+| POST | /demo/ussd | Um passo do menu para a página: devolve o ecrã e o texto falado |
 | GET | /api/pedidos-oracao | Lista os pedidos de oração feitos no USSD |
 | GET | /api/resumo | Totais: membros activos, contactos activos e que saíram, pedidos de oração e SMS |
 | POST | /api/broadcast | SMS a todos os activos `{ "mensagem" }`. O SMS acaba com "Sair: marca (código) opcao 9", por isso o texto tem um limite menor que 160 (a API diz qual) |
@@ -90,6 +95,23 @@ As rotas `/api` precisam do cabeçalho `x-chave` com o valor de `CHAVE_EQUIPA`.
 ## Menu USSD
 
 Só entra quem é membro activo ou contacto activo. Um número desconhecido não tem acesso.
+
+O primeiro ecrã pergunta como a pessoa quer usar o serviço:
+
+```
+Semente Universal
+1. Ler (texto)
+2. Ouvir (audio)
+3. Modo simples
+0. Sair
+```
+
+- **1. Ler**: o menu completo (tabela abaixo).
+- **2. Ouvir**: o mesmo menu completo, falado. A voz é feita pela página "Semente Voz"; no simulador da Africa's Talking, que não tem som, aparece um aviso.
+- **3. Modo simples**: só Biblia, Versiculo do dia, Oracao e Sair. Usa os mesmos ecrãs do menu completo.
+- **0** fecha a sessão (não cancela a conta). O **9** neste ecrã abre o "Sair" com confirmação, porque os SMS dizem "escolhe 9".
+
+Menu completo:
 
 | Opção | O que faz |
 | --- | --- |
@@ -118,11 +140,29 @@ Todos os textos estão em `src/textos.js`. O versículo do dia e o resumo do cul
 ```bash
 curl -X POST http://localhost:3000/callbacks/<SEGREDO_CALLBACK>/ussd \
   --data-urlencode "phoneNumber=+258841000001" \
-  --data-urlencode "text=1*1*Maria*841112233*1"
+  --data-urlencode "text=1*1*1*Maria*841112233*1"
 # END Maria registado(a). Obrigado!
 ```
 
-O `text` junta tudo o que a pessoa escreveu, separado por `*`: `""` = menu principal, `"1"` = Evangelizacao, `"1*1"` = Registar pessoa, `"1*1*Maria"` = escreveu o nome, `"1*1*Maria*841112233"` = escreveu o número, `"1*1*Maria*841112233*1"` = a pessoa aceitou. Um `0` anula o passo anterior (`"1*1*0"` é o mesmo que `"1"`).
+O `text` junta tudo o que a pessoa escreveu, separado por `*`: `""` = primeiro ecrã, `"1"` = Ler (menu completo), `"1*1"` = Evangelizacao, `"1*1*1"` = Registar pessoa, `"1*1*1*Maria"` = escreveu o nome, `"1*1*1*Maria*841112233"` = escreveu o número, `"1*1*1*Maria*841112233*1"` = a pessoa aceitou. Um `0` anula o passo anterior (`"1*1*0"` é o mesmo que `"1"`).
+
+## Semente Voz (ouvir os menus)
+
+Página de demonstração para quem não vê ou tem dificuldade em ler: um telefone de teclas desenhado que usa **os mesmos menus do USSD** e os lê em voz alta. É uma **simulação**: não faz chamadas reais e nunca envia SMS.
+
+1. No `.env`, pôr `DEMO_ATIVA=true` e reiniciar a API.
+2. Abrir `http://localhost:3000/demo` (ou `https://<ngrok>/demo`).
+3. Marcar o código USSD e carregar em **Ligar**. Escolher **2. Ouvir** e carregar em **Atender**: a partir daí todos os ecrãs são falados e aparecem escritos (legendas).
+
+Teclas: `*` repete o ecrã em voz alta (em qualquer modo), `0` volta, números com mais de um algarismo terminam com `#`. No computador: números, `*`, `#`, `Enter` (liga, atende ou envia) e `Esc` (desliga).
+
+Como funciona:
+
+- A página não tem menus próprios. Pede cada ecrã a `POST /demo/ussd`, que chama a mesma função do USSD (`tratarUssd`).
+- `src/fala.js` transforma qualquer ecrã em fala: `1. Biblia` → "Prima 1 para Bíblia". Um menu novo é ouvido sem trabalho extra. Para uma palavra nova soar com acento, junta-se à lista `PALAVRAS` desse ficheiro.
+- A voz é a do navegador (`speechSynthesis`), em português. Se o aparelho não tiver voz em português, a página avisa e mostra só as legendas.
+- A página usa sempre o número fictício definido em `src/config.js` (`demoTelefone`); o navegador não pode escolher outro. Não usa a chave da equipa nem o segredo dos callbacks.
+- Ao ligar, a API garante que esse número existe e está activo como membro e contacto "Demonstracao". O que se fizer na demonstração (registar uma pessoa, pedir oração, responder ao desafio) fica mesmo guardado na base de dados.
 
 ## Notas
 

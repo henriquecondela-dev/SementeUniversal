@@ -43,6 +43,12 @@ app.post('/callbacks/:segredo/voz', (pedido, resposta, seguinte) => {
 
 app.use('/api', rotasEquipa);
 
+// Pagina de demonstracao "Semente Voz": so com DEMO_ATIVA=true no .env
+if (config.demoAtiva) {
+  app.use('/demo', require('./demo'));
+  console.log('[demo] pagina Semente Voz ligada em /demo');
+}
+
 // Qualquer erro nao tratado acaba aqui
 app.use((erro, pedido, resposta, seguinte) => {
   console.error('[erro]', erro);

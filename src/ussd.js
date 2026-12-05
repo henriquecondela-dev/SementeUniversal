@@ -19,6 +19,9 @@ const MAX_ECRA = 160; // caracteres de um ecra USSD
 // CON = a sessao continua (espera resposta); END = a sessao acaba
 const continuar = (texto, depois) => ({ texto: `CON ${texto}`, depois });
 const terminar = (texto, depois) => ({ texto: `END ${texto}`, depois });
+// Ecra que pede para escrever: entrada = 'texto' (letras) ou 'numero' (varios algarismos).
+// O USSD nao usa isto; serve para a voz explicar como se escreve.
+const pedir = (texto, entrada) => ({ texto: `CON ${texto}`, entrada });
 
 async function buscarMembro(telefone) {
   const linhas = await consultar('SELECT * FROM membros WHERE telefone = ? AND activo = 1', [telefone]);
@@ -49,6 +52,17 @@ function aplicarVoltar(partes) {
   return caminho;
 }
 
+// No primeiro ecra o "0" e Sair: devolve true se a pessoa carregou 0 sem ter nada para voltar atras
+function saiuNoPrimeiroEcra(partes) {
+  let nivel = 0;
+  for (const parte of partes) {
+    if (parte !== '0') nivel++;
+    else if (nivel === 0) return true;
+    else nivel--;
+  }
+  return false;
+}
+
 // Corta o texto (com "...") para o ecra inteiro caber no telefone. "montar" faz o ecra a partir do texto.
 function ecraComTexto(montar, texto) {
   const aMais = montar(texto).length - MAX_ECRA;
@@ -63,16 +77,20 @@ function formatarData(data) {
   return `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}/${d.getFullYear()}`;
 }
 
-// Envia o SMS que a pessoa pediu e so diz "enviado" se a Africa's Talking o aceitou
-async function responderComSms(telefone, mensagem) {
-  const aceite = await enviarSmsPedido(telefone, mensagem);
+// Envia o SMS que a pessoa pediu e so diz "enviado" se a Africa's Talking o aceitou.
+// Na pagina de demonstracao nunca se envia nada.
+async function responderComSms(pessoa, mensagem) {
+  if (pessoa.semSms) return terminar(textos.smsNaDemonstracao);
+  const aceite = await enviarSmsPedido(pessoa.telefone, mensagem);
   return terminar(aceite ? textos.smsEnviado : textos.smsFalhou);
 }
 
 // Devolve { texto, depois }. "depois" corre so depois de responder, porque a sessao USSD fecha se demorarmos.
-async function tratarUssd(numeroQueMarcou, textoRecebido, sessionId) {
+// opcoes.demo = true quando o pedido vem da pagina "Semente Voz": a opcao "Ouvir" funciona e nao ha SMS.
+async function tratarUssd(numeroQueMarcou, textoRecebido, sessionId, opcoes = {}) {
   const telefone = normalizarTelefone(numeroQueMarcou) || numeroQueMarcou;
-  const partes = aplicarVoltar(textoRecebido ? textoRecebido.split('*') : []);
+  const partesEscritas = textoRecebido ? textoRecebido.split('*') : [];
+  const partes = aplicarVoltar(partesEscritas);
 
   const membro = await buscarMembro(telefone);
   const contacto = await buscarContacto(telefone);
@@ -81,13 +99,63 @@ async function tratarUssd(numeroQueMarcou, textoRecebido, sessionId) {
   // ---------- Numero desconhecido ----------
   if (!membro && !contactoActivo) return terminar(textos.numeroDesconhecido);
 
-  // ---------- Menu principal ----------
-  if (partes.length === 0) return continuar(textos.menuPrincipal);
+  // ---------- Primeiro ecra: Ler, Ouvir ou Modo simples ----------
+  if (saiuNoPrimeiroEcra(partesEscritas)) return terminar(textos.ateBreve);
+  if (partes.length === 0) return continuar(textos.ecraInicial);
 
   // Quem esta a usar o menu. contactoId serve para guardar o lugar na Biblia e a pontuacao:
   // essas tabelas so aceitam contactos, por isso um membro que nao e contacto fica sem isso guardado.
-  const pessoa = { telefone, membro, contactoActivo, conta: membro || contactoActivo, contactoId: contacto ? contacto.id : null };
+  const pessoa = {
+    telefone,
+    membro,
+    contactoActivo,
+    conta: membro || contactoActivo,
+    contactoId: contacto ? contacto.id : null,
+    semSms: opcoes.demo === true,
+  };
 
+  const [modo, ...escolhas] = partes;
+  let resultado;
+
+  if (modo === '1') {
+    resultado = await menuCompleto(pessoa, escolhas, sessionId);
+  } else if (modo === '2') {
+    // Ouvir: os mesmos menus. A voz e feita pela pagina; no simulador so ha texto.
+    if (opcoes.demo) resultado = await menuCompleto(pessoa, escolhas, sessionId);
+    else resultado = escolhas.length === 0 ? continuar(textos.audioSoNaPagina) : terminar(textos.opcaoInvalida);
+  } else if (modo === '3') {
+    resultado = await menuSimples(pessoa, escolhas, sessionId);
+  } else if (modo === '9') {
+    // Nao aparece no ecra, mas os SMS dizem "escolhe 9 para sair": continua a funcionar
+    resultado = await menuSair(pessoa, escolhas);
+  } else {
+    resultado = terminar(textos.opcaoInvalida);
+  }
+
+  // O "depois" e o SMS de boas-vindas: na demonstracao nao se envia
+  if (opcoes.demo) delete resultado.depois;
+  return resultado;
+}
+
+// ---------- Modo simples: menos opcoes, os mesmos ecras por baixo ----------
+async function menuSimples(pessoa, partes, sessionId) {
+  if (partes.length === 0) return continuar(textos.menuSimples);
+
+  const [opcao, ...resto] = partes;
+
+  if (opcao === '1') return menuBiblia(resto, { contactoId: pessoa.contactoId, sessionId });
+  if (opcao === '2') return menuVersiculo(pessoa, resto);
+  if (opcao === '3') return menuOracao(pessoa, resto);
+  if (opcao === '9') return menuSair(pessoa, resto);
+
+  return terminar(textos.opcaoInvalida);
+}
+
+// ---------- Menu principal (modos Ler e Ouvir) ----------
+async function menuCompleto(pessoa, partes, sessionId) {
+  if (partes.length === 0) return continuar(textos.menuPrincipal);
+
+  const { membro } = pessoa;
   const [opcao, ...resto] = partes;
 
   if (opcao === '1') return menuEvangelizacao(membro, resto);
@@ -122,11 +190,11 @@ async function passosDoRegisto(membro, partes) {
   const [nome, numero, aceitou] = partes;
 
   if (partes.length > 3) return terminar(textos.opcaoInvalida);
-  if (partes.length === 0) return continuar(textos.pedirNome);
+  if (partes.length === 0) return pedir(textos.pedirNome, 'texto');
 
   const nomeLimpo = nome.trim();
   if (nomeLimpo.length < 2 || nomeLimpo.length > 50) return terminar(textos.nomeInvalido);
-  if (partes.length === 1) return continuar(textos.pedirNumero);
+  if (partes.length === 1) return pedir(textos.pedirNumero, 'numero');
 
   const telefoneDaPessoa = normalizarTelefone(numero);
   if (!telefoneDaPessoa) return terminar(textos.numeroInvalido);
@@ -194,9 +262,9 @@ async function contarRegistos(membroId) {
 async function menuVersiculo(pessoa, partes) {
   const { referencia, texto, sms } = await buscarVersiculoDoDia();
 
-  if (partes.length === 0) return continuar(ecraComTexto((t) => textos.versiculo(referencia, t), tirarAcentos(texto)));
+  if (partes.length === 0) return continuar(ecraComTexto((t) => textos.versiculo(referencia, t), texto.normalize('NFC')));
   if (partes.length === 1 && partes[0] === '1') {
-    return responderComSms(pessoa.telefone, sms || textosSms.versiculoDoDia(referencia, texto));
+    return responderComSms(pessoa, sms || textosSms.versiculoDoDia(referencia, texto));
   }
   return terminar(textos.opcaoInvalida);
 }
@@ -209,17 +277,17 @@ async function menuMensagens(pessoa, partes) {
 
   if (opcao === '1' && resto.length === 0) {
     const { resumo } = await buscarResumoCulto();
-    return continuar(ecraComTexto(textos.resumoCulto, tirarAcentos(resumo)));
+    return continuar(ecraComTexto(textos.resumoCulto, resumo.normalize('NFC')));
   }
   if (opcao === '2' && resto.length === 0) {
     const { resumo } = await buscarResumoCulto();
-    return responderComSms(pessoa.telefone, textosSms.resumoCulto(resumo));
+    return responderComSms(pessoa, textosSms.resumoCulto(resumo));
   }
   if (opcao === '3') {
     const mensagem = buscarMensagemDeEsperanca();
-    if (resto.length === 0) return continuar(ecraComTexto(textos.mensagemDeEsperanca, tirarAcentos(mensagem)));
+    if (resto.length === 0) return continuar(ecraComTexto(textos.mensagemDeEsperanca, mensagem.normalize('NFC')));
     if (resto.length === 1 && resto[0] === '1') {
-      return responderComSms(pessoa.telefone, textosSms.mensagemDeEsperanca(mensagem));
+      return responderComSms(pessoa, textosSms.mensagemDeEsperanca(mensagem));
     }
   }
   return terminar(textos.opcaoInvalida);
@@ -375,4 +443,4 @@ async function rotaUssd(pedido, resposta) {
   }
 }
 
-module.exports = { rotaUssd };
+module.exports = { rotaUssd, tratarUssd };

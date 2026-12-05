@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semente Voz - simulação de chamada</title>
+<style>
+  :root {
+    --fundo: #f3efe6; --tinta: #16201a; --telefone: #1c2620; --ecra: #e2ecd9; --ecra-tinta: #0e1a12;
+    --tecla: #33443a; --tecla-tinta: #ffffff; --verde: #1f7a3d; --vermelho: #b3261e; --foco: #ffd000;
+    --aviso-fundo: #fff3c4; --aviso-tinta: #4a3700;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--fundo); color: var(--tinta);
+    font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  main { max-width: 440px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .aviso {
+    background: var(--aviso-fundo); color: var(--aviso-tinta); border: 2px solid #b58900;
+    border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-weight: 600;
+  }
+  .aviso[hidden] { display: none; }
+  .telefone { background: var(--telefone); border-radius: 28px; padding: 18px; margin-top: 12px; }
+  .ecra {
+    background: var(--ecra); color: var(--ecra-tinta); border-radius: 12px; padding: 14px;
+    min-height: 250px; font: 600 1.15rem/1.45 ui-monospace, Consolas, "Courier New", monospace;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .escrever { display: block; width: 100%; margin-top: 10px; }
+  .escrever[hidden] { display: none; }
+  .escrever label { display: block; color: #fff; font-size: 1rem; margin-bottom: 4px; }
+  .escrever input {
+    width: 100%; font: inherit; font-size: 1.25rem; padding: 12px; border-radius: 10px;
+    border: 3px solid #fff; background: #fff; color: #000;
+  }
+  .legenda {
+    background: #000; color: #fff; border-radius: 12px; padding: 12px 14px; margin-top: 10px;
+    font-size: 1.1rem; min-height: 3.2em;
+  }
+  .legenda[hidden] { display: none; }
+  .legenda strong { color: var(--foco); }
+  .teclas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+  button {
+    font: inherit; font-size: 1.7rem; font-weight: 700; min-height: 66px; border: 0; border-radius: 14px;
+    background: var(--tecla); color: var(--tecla-tinta); cursor: pointer; touch-action: manipulation;
+  }
+  button small { display: block; font-size: 0.8rem; font-weight: 600; }
+  button:focus-visible, input:focus-visible { outline: 4px solid var(--foco); outline-offset: 2px; }
+  button:active { transform: scale(0.97); }
+  .ligar { background: var(--verde); font-size: 1.15rem; }
+  .desligar { background: var(--vermelho); font-size: 1.15rem; }
+  .apagar { font-size: 1.15rem; }
+  .ouvir { width: 100%; margin-top: 10px; font-size: 1.1rem; min-height: 56px; background: #fff; color: #000; }
+  .ajuda { margin-top: 18px; font-size: 1rem; }
+  .ajuda li { margin-bottom: 4px; }
+  kbd { background: #fff; border: 1px solid #777; border-radius: 5px; padding: 0 6px; font: inherit; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { button:active { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Semente Voz</h1>
+  <p class="aviso" role="note">Simulação de chamada. Não é uma chamada real e não envia SMS.</p>
+  <p class="aviso" id="avisoVoz" role="alert" hidden></p>
+
+  <section class="telefone" aria-label="Telefone de teclas">
+    <div class="ecra" id="ecra" role="status" aria-live="polite" aria-label="Ecrã do telefone"></div>
+
+    <div class="escrever" id="zonaEscrever" hidden>
+      <label for="campoTexto">Escreve aqui e carrega em Enter</label>
+      <input id="campoTexto" type="text" maxlength="50" autocomplete="off" autocapitalize="words">
+    </div>
+
+    <div class="legenda" id="legenda" hidden><strong>Voz:</strong> <span id="legendaTexto"></span></div>
+
+    <button type="button" class="ouvir" id="botaoOuvir" data-tecla="*" hidden>Ouvir este ecrã (tecla *)</button>
+
+    <div class="teclas">
+      <button type="button" data-tecla="1" aria-label="Tecla 1">1</button>
+      <button type="button" data-tecla="2" aria-label="Tecla 2">2</button>
+      <button type="button" data-tecla="3" aria-label="Tecla 3">3</button>
+      <button type="button" data-tecla="4" aria-label="Tecla 4">4</button>
+      <button type="button" data-tecla="5" aria-label="Tecla 5">5</button>
+      <button type="button" data-tecla="6" aria-label="Tecla 6">6</button>
+      <button type="button" data-tecla="7" aria-label="Tecla 7">7</button>
+      <button type="button" data-tecla="8" aria-label="Tecla 8">8</button>
+      <button type="button" data-tecla="9" aria-label="Tecla 9">9</button>
+      <button type="button" data-tecla="*" aria-label="Asterisco: repetir o ecrã">*<small>repetir</small></button>
+      <button type="button" data-tecla="0" aria-label="Tecla 0: voltar">0<small>voltar</small></button>
+      <button type="button" data-tecla="#" aria-label="Cardinal: enviar o número">#<small>enviar</small></button>
+      <button type="button" class="ligar" data-tecla="ligar" id="botaoLigar" aria-label="Ligar, atender ou enviar">Ligar</button>
+      <button type="button" class="apagar" data-tecla="apagar" aria-label="Apagar o último algarismo">Apagar</button>
+      <button type="button" class="desligar" data-tecla="desligar" aria-label="Desligar">Desligar</button>
+    </div>
+  </section>
+
+  <section class="ajuda" aria-label="Como usar">
+    <ul>
+      <li>Marca <strong id="codigoAjuda">o código</strong> e carrega em <strong>Ligar</strong>.</li>
+      <li>No teclado do computador: números, <kbd>*</kbd> e <kbd>#</kbd>; <kbd>Enter</kbd> liga, atende ou envia; <kbd>Esc</kbd> desliga.</li>
+      <li><kbd>*</kbd> repete o ecrã em voz alta. <kbd>0</kbd> volta atrás.</li>
+      <li>Números com mais de um algarismo terminam com <kbd>#</kbd>.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+// Pagina "Semente Voz". Nao tem menus proprios: pede cada ecra ao servidor (/demo/ussd),
+// que usa os mesmos menus do USSD e devolve tambem o texto para falar.
+(function () {
+  'use strict';
+
+  var el = function (id) { return document.getElementById(id); };
+  var ecra = el('ecra'), legenda = el('legenda'), legendaTexto = el('legendaTexto');
+  var zonaEscrever = el('zonaEscrever'), campoTexto = el('campoTexto');
+  var botaoLigar = el('botaoLigar'), botaoOuvir = el('botaoOuvir'), avisoVoz = el('avisoVoz');
+
+  var estado = {
+    fase: 'marcar',   // 'marcar' | 'a_tocar' | 'sessao' | 'fim'
+    codigo: '',       // codigo USSD certo (vem do servidor)
+    marcado: '',      // o que foi marcado antes de ligar
+    caminho: [],      // tudo o que foi escolhido, como o "text" da Africa's Talking
+    actual: null,     // ultimo ecra recebido: { ecra, fala, entrada, fim }
+    escrito: '',      // numero com varios algarismos, antes do #
+    voz: false,       // true depois de escolher "2. Ouvir" e atender
+    sessionId: '',
+    ocupado: false,
+    mensagem: ''
+  };
+
+  // ---------- Voz ----------
+  var vozPt = null, vozesVistas = false;
+
+  function escolherVoz() {
+    if (!('speechSynthesis' in window)) return;
+    var vozes = window.speechSynthesis.getVoices();
+    if (vozes.length === 0) return;
+    vozesVistas = true;
+    vozPt = vozes.filter(function (v) { return /^pt[-_]PT/i.test(v.lang); })[0] ||
+            vozes.filter(function (v) { return /^pt/i.test(v.lang); })[0] || null;
+    mostrarAvisoVoz();
+  }
+
+  function mostrarAvisoVoz() {
+    var texto = '';
+    if (!('speechSynthesis' in window)) {
+      texto = 'Este navegador não consegue falar. As legendas continuam a aparecer no ecrã.';
+    } else if (vozesVistas && !vozPt) {
+      texto = 'Este aparelho não tem voz em português. Instala uma voz em português ou usa outro navegador. As legendas continuam a aparecer.';
+    }
+    avisoVoz.textContent = texto;
+    avisoVoz.hidden = texto === '';
+  }
+
+  function calar() {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  function falar(texto) {
+    legendaTexto.textContent = texto;
+    legenda.hidden = false;
+    if (!('speechSynthesis' in window)) { mostrarAvisoVoz(); return; }
+    calar();
+    if (!vozPt) escolherVoz();
+    var frase = new SpeechSynthesisUtterance(texto);
+    frase.lang = vozPt ? vozPt.lang : 'pt-PT';
+    if (vozPt) frase.voice = vozPt;
+    frase.rate = 0.95;
+    window.speechSynthesis.speak(frase);
+  }
+
+  if ('speechSynthesis' in window) {
+    escolherVoz();
+    window.speechSynthesis.onvoiceschanged = escolherVoz;
+    // Alguns navegadores nunca avisam: ao fim de 3 segundos sem vozes, mostra o aviso
+    setTimeout(function () { if (!vozesVistas) { vozesVistas = true; mostrarAvisoVoz(); } }, 3000);
+  } else {
+    mostrarAvisoVoz();
+  }
+
+  // ---------- Ecra ----------
+  function mostrar() {
+    var texto = '', pedeTexto = false;
+
+    if (estado.fase === 'marcar') {
+      texto = 'Marca ' + (estado.codigo || 'o código') + '\ne carrega em Ligar.\n\n> ' + estado.marcado + '_';
+      if (estado.mensagem) texto += '\n\n' + estado.mensagem;
+      botaoLigar.textContent = 'Ligar';
+    } else if (estado.fase === 'a_tocar') {
+      texto = 'A receber chamada...\n\nSemente Universal\n\nCarrega em Atender.';
+      botaoLigar.textContent = 'Atender';
+    } else if (estado.actual) {
+      texto = estado.actual.ecra;
+      if (estado.fase === 'fim') {
+        texto += '\n\n(Sessão terminada. Carrega em Ligar para recomeçar.)';
+        botaoLigar.textContent = 'Ligar';
+      } else if (estado.actual.entrada === 'numero') {
+        texto += '\n> ' + estado.escrito + '_   (termina com #)';
+        botaoLigar.textContent = 'Enviar';
+      } else if (estado.actual.entrada === 'texto') {
+        pedeTexto = true;
+        botaoLigar.textContent = 'Enviar';
+      } else {
+        botaoLigar.textContent = 'Enviar';
+      }
+      if (estado.mensagem) texto += '\n\n' + estado.mensagem;
+    }
+
+    if (estado.ocupado) texto += '\n\n...';
+    ecra.textContent = texto;
+
+    zonaEscrever.hidden = !pedeTexto;
+    if (pedeTexto && document.activeElement !== campoTexto) campoTexto.focus();
+    botaoOuvir.hidden = !(estado.actual && (estado.fase === 'sessao' || estado.fase === 'fim'));
+    if (!estado.voz && estado.fase !== 'sessao' && estado.fase !== 'fim') legenda.hidden = true;
+  }
+
+  // Quantos passos ha para voltar atras (o servidor faz a mesma conta com o "0")
+  function nivel() {
+    var n = 0;
+    estado.caminho.forEach(function (parte) { if (parte === '0') { if (n > 0) n--; } else n++; });
+    return n;
+  }
+
+  // ---------- Conversa com o servidor ----------
+  function pedirEcra() {
+    estado.ocupado = true; estado.mensagem = ''; mostrar();
+    return fetch('/demo/ussd', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1' },
+      body: JSON.stringify({ text: estado.caminho.join('*'), sessionId: estado.sessionId })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (dados) {
+        estado.ocupado = false;
+        if (!dados.ok) throw new Error(dados.erro || 'erro');
+        estado.actual = dados;
+        estado.escrito = '';
+        campoTexto.value = '';
+        estado.fase = dados.fim ? 'fim' : 'sessao';
+        mostrar();
+        if (estado.voz) falar(dados.fala); else legenda.hidden = true;
+      })
+      .catch(function () {
+        estado.ocupado = false;
+        estado.caminho.pop();
+        estado.mensagem = 'Sem ligação ao servidor. Tenta de novo.';
+        mostrar();
+        if (estado.voz) falar(estado.mensagem);
+      });
+  }
+
+  function enviar(parte) {
+    estado.caminho.push(parte);
+    return pedirEcra();
+  }
+
+  function comecarSessao() {
+    estado.sessionId = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 10);
+    estado.caminho = []; estado.voz = false; estado.actual = null; estado.marcado = '';
+    legenda.hidden = true;
+    return pedirEcra();
+  }
+
+  function desligar() {
+    calar();
+    estado.fase = 'marcar'; estado.marcado = ''; estado.caminho = []; estado.actual = null;
+    estado.escrito = ''; estado.voz = false; estado.mensagem = ''; campoTexto.value = '';
+    legenda.hidden = true;
+    mostrar();
+  }
+
+  function enviarTexto() {
+    // O "*" separa os passos no USSD: dentro de um nome passa a espaco
+    var texto = campoTexto.value.replace(/\*/g, ' ').trim();
+    if (texto) enviar(texto);
+  }
+
+  // ---------- Teclas ----------
+  function tecla(t) {
+    calar(); // carregar numa tecla interrompe a voz
+    if (estado.ocupado) return;
+    if (t === 'desligar') return desligar();
+
+    if (estado.fase === 'marcar') {
+      estado.mensagem = '';
+      if (t === 'ligar') {
+        if (estado.marcado === estado.codigo) return comecarSessao();
+        estado.mensagem = 'Código errado. Marca ' + estado.codigo;
+        estado.marcado = '';
+      } else if (t === 'apagar') {
+        estado.marcado = estado.marcado.slice(0, -1);
+      } else if (estado.marcado.length < 20) {
+        estado.marcado += t;
+      }
+      return mostrar();
+    }
+
+    if (estado.fase === 'a_tocar') {
+      if (t === 'ligar') { estado.voz = true; return enviar('2'); }
+      return; // so Atender ou Desligar
+    }
+
+    if (estado.fase === 'fim') {
+      if (t === '*') return falar(estado.actual.fala);
+      if (t === 'ligar') return desligar();
+      return;
+    }
+
+    // fase 'sessao'
+    var entrada = estado.actual.entrada;
+
+    if (entrada === 'texto') {
+      if (t === 'ligar') return enviarTexto();
+      if (t === 'apagar') campoTexto.value = campoTexto.value.slice(0, -1);
+      else campoTexto.value += t; // aqui os numeros e o * sao texto
+      return campoTexto.focus();
+    }
+
+    if (t === '*') return falar(estado.actual.fala); // repetir (ou ouvir) o ecra
+
+    if (entrada === 'numero') {
+      if (t === '#' || t === 'ligar') { if (estado.escrito) return enviar(estado.escrito); return; }
+      if (t === '0' && estado.escrito === '') return enviar('0'); // 0 sozinho = voltar, sem precisar do #
+      if (t === 'apagar') estado.escrito = estado.escrito.slice(0, -1);
+      else if (estado.escrito.length < 15) estado.escrito += t;
+      return mostrar();
+    }
+
+    // Menus: opcoes de um algarismo, a tecla envia logo
+    if (!/^[0-9]$/.test(t)) return;
+    if (nivel() === 0 && t === '2') {
+      // "2. Ouvir (audio)": simula a chamada a chegar
+      estado.fase = 'a_tocar'; estado.voz = false; legenda.hidden = true;
+      return mostrar();
+    }
+    if (nivel() === 0) estado.voz = false; // 1 e 3 sao so texto (o * le o ecra quando se quiser)
+    return enviar(t);
+  }
+
+  document.querySelectorAll('[data-tecla]').forEach(function (botao) {
+    botao.addEventListener('click', function () { tecla(botao.getAttribute('data-tecla')); });
+  });
+
+  document.addEventListener('keydown', function (evento) {
+    if (evento.ctrlKey || evento.altKey || evento.metaKey) return;
+    var k = evento.key;
+
+    if (k === 'Escape') { evento.preventDefault(); return tecla('desligar'); }
+
+    if (evento.target === campoTexto) {
+      if (k === 'Enter') { evento.preventDefault(); calar(); if (!estado.ocupado) enviarTexto(); }
+      else calar();
+      return; // o resto e texto normal
+    }
+
+    if (k === 'Enter') {
+      // Num botao com foco, o Enter ja faz o clique
+      if (evento.target && evento.target.tagName === 'BUTTON') return;
+      evento.preventDefault(); return tecla('ligar');
+    }
+    if (k === 'Backspace') { evento.preventDefault(); return tecla('apagar'); }
+    if (/^[0-9*#]$/.test(k)) { evento.preventDefault(); return tecla(k); }
+  });
+
+  // ---------- Arranque ----------
+  fetch('/demo/info', { headers: { 'ngrok-skip-browser-warning': '1' } })
+    .then(function (r) { return r.json(); })
+    .then(function (dados) {
+      estado.codigo = dados.codigo;
+      el('codigoAjuda').textContent = dados.codigo;
+      mostrar();
+    })
+    .catch(function () { estado.mensagem = 'Sem ligação ao servidor.'; mostrar(); });
+
+  mostrar();
+})();
+</script>
+</body>
+</html>

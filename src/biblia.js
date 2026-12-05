@@ -1,7 +1,6 @@
 // Menu Biblia do USSD: continuar onde ficou, ou escolher testamento -> livro -> capitulo -> versiculo.
 // O texto vem da tabela biblia_versiculos (so leitura). O lugar fica na tabela leituras.
 const { consultar } = require('./bd');
-const { tirarAcentos } = require('./sms');
 const { ussd: textos } = require('./textos');
 const LIVROS = require('./livros');
 
@@ -12,6 +11,8 @@ const PRIMEIRA_LEITURA = { livro: 'JOH', capitulo: 1, versiculo: 1 }; // para qu
 const VALIDADE_SESSAO_MS = 10 * 60 * 1000;
 
 const continuar = (texto) => ({ texto: `CON ${texto}` });
+// Ecra que pede um numero com varios algarismos (capitulo, versiculo)
+const pedirNumero = (texto) => ({ texto: `CON ${texto}`, entrada: 'numero' });
 const terminar = (texto) => ({ texto: `END ${texto}` });
 
 // A Biblia nao muda: guardamos em memoria o que ja lemos, para nao repetir consultas
@@ -44,7 +45,8 @@ async function lerCapitulo(codigo, capitulo) {
     );
     capitulosLidos.set(
       chave,
-      linhas.map((linha) => ({ versiculo: Number(linha.versiculo), texto: tirarAcentos(linha.texto).trim() }))
+      // Fica com acentos (para a voz). Os acentos saem so no fim, quando o ecra vai para o USSD.
+      linhas.map((linha) => ({ versiculo: Number(linha.versiculo), texto: linha.texto.normalize('NFC').trim() }))
     );
   }
   return capitulosLidos.get(chave);
@@ -188,7 +190,7 @@ async function escolherLivro(partes, contactoId) {
 
   const capitulos = await totalDeCapitulos(livro.codigo);
   if (capitulos === 0) return terminar(textos.bibliaIndisponivel);
-  if (capituloEscrito === undefined) return continuar(textos.pedirCapitulo(livro.nome, capitulos));
+  if (capituloEscrito === undefined) return pedirNumero(textos.pedirCapitulo(livro.nome, capitulos));
 
   const capitulo = Number(capituloEscrito);
   if (!/^\d+$/.test(capituloEscrito) || capitulo < 1 || capitulo > capitulos) return terminar(textos.capituloInvalido);
@@ -196,7 +198,7 @@ async function escolherLivro(partes, contactoId) {
   const versiculos = await lerCapitulo(livro.codigo, capitulo);
   if (versiculos.length === 0) return terminar(textos.bibliaIndisponivel);
   if (versiculoEscrito === undefined) {
-    return continuar(textos.pedirVersiculo(livro.nome, capitulo, versiculos[versiculos.length - 1].versiculo));
+    return pedirNumero(textos.pedirVersiculo(livro.nome, capitulo, versiculos[versiculos.length - 1].versiculo));
   }
 
   const posicao = /^\d+$/.test(versiculoEscrito)
