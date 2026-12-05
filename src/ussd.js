@@ -1,13 +1,19 @@
 // Menu USSD. Regra principal: so um membro activo pode registar contactos.
-// A Africa's Talking envia phoneNumber (quem marcou) e text (tudo o que escreveu, separado por *).
-// Os textos dos ecras estao todos em textos.js.
+// A Africa's Talking envia phoneNumber (quem marcou), text (tudo o que escreveu, separado por *) e sessionId.
+// Os textos dos ecras estao todos em textos.js. O menu Biblia esta em biblia.js.
 const { consultar } = require('./bd');
 const { normalizarTelefone } = require('./telefone');
 const { enviarBoasVindas, enviarSmsPedido, tirarAcentos } = require('./sms');
-const { ussd: textos, sms: textosSms, passagens } = require('./textos');
-const { buscarVersiculoDoDia, buscarResumoCulto, buscarDesafioDoDia, buscarPassagem } = require('./conteudo');
+const { ussd: textos, sms: textosSms } = require('./textos');
+const {
+  buscarVersiculoDoDia,
+  buscarResumoCulto,
+  buscarDesafioDoDia,
+  buscarMensagemDeEsperanca,
+} = require('./conteudo');
+const { menuBiblia } = require('./biblia');
 
-const MAX_REGISTOS_NO_ECRA = 5;
+const MAX_PESSOAS_NO_ECRA = 5;
 const MAX_ECRA = 160; // caracteres de um ecra USSD
 
 // CON = a sessao continua (espera resposta); END = a sessao acaba
@@ -33,36 +39,6 @@ async function desactivarMembro(membroId) {
   await consultar('UPDATE membros SET activo = 0 WHERE id = ?', [membroId]);
 }
 
-// Corta o texto (com "...") para o ecra inteiro caber no telefone. "montar" faz o ecra a partir do texto.
-function ecraComTexto(montar, texto) {
-  const aMais = montar(texto).length - MAX_ECRA;
-  if (aMais <= 0) return montar(texto);
-  return montar(texto.slice(0, Math.max(0, texto.length - aMais - 3)).trimEnd() + '...');
-}
-
-// Parte um texto comprido em bocados que cabem num ecra, sem cortar palavras
-function partirEmPaginas(texto, tamanho) {
-  const paginas = [];
-  let actual = '';
-  for (const palavra of texto.split(/\s+/)) {
-    if (actual && (actual + ' ' + palavra).length > tamanho) {
-      paginas.push(actual);
-      actual = palavra;
-    } else {
-      actual = actual ? actual + ' ' + palavra : palavra;
-    }
-  }
-  if (actual) paginas.push(actual);
-  return paginas;
-}
-
-// 05/12/2026
-function formatarData(data) {
-  const d = new Date(data);
-  const doisDigitos = (n) => String(n).padStart(2, '0');
-  return `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
-
 // "0" volta ao ecra anterior: tira o ultimo passo. Ex.: "1*1*0" fica "1" (menu Evangelizacao).
 function aplicarVoltar(partes) {
   const caminho = [];
@@ -73,8 +49,28 @@ function aplicarVoltar(partes) {
   return caminho;
 }
 
+// Corta o texto (com "...") para o ecra inteiro caber no telefone. "montar" faz o ecra a partir do texto.
+function ecraComTexto(montar, texto) {
+  const aMais = montar(texto).length - MAX_ECRA;
+  if (aMais <= 0) return montar(texto);
+  return montar(texto.slice(0, Math.max(0, texto.length - aMais - 3)).trimEnd() + '...');
+}
+
+// 05/12/2026
+function formatarData(data) {
+  const d = new Date(data);
+  const doisDigitos = (n) => String(n).padStart(2, '0');
+  return `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+// Envia o SMS que a pessoa pediu e so diz "enviado" se a Africa's Talking o aceitou
+async function responderComSms(telefone, mensagem) {
+  const aceite = await enviarSmsPedido(telefone, mensagem);
+  return terminar(aceite ? textos.smsEnviado : textos.smsFalhou);
+}
+
 // Devolve { texto, depois }. "depois" corre so depois de responder, porque a sessao USSD fecha se demorarmos.
-async function tratarUssd(numeroQueMarcou, textoRecebido) {
+async function tratarUssd(numeroQueMarcou, textoRecebido, sessionId) {
   const telefone = normalizarTelefone(numeroQueMarcou) || numeroQueMarcou;
   const partes = aplicarVoltar(textoRecebido ? textoRecebido.split('*') : []);
 
@@ -88,18 +84,21 @@ async function tratarUssd(numeroQueMarcou, textoRecebido) {
   // ---------- Menu principal ----------
   if (partes.length === 0) return continuar(textos.menuPrincipal);
 
+  // Quem esta a usar o menu. contactoId serve para guardar o lugar na Biblia e a pontuacao:
+  // essas tabelas so aceitam contactos, por isso um membro que nao e contacto fica sem isso guardado.
+  const pessoa = { telefone, membro, contactoActivo, conta: membro || contactoActivo, contactoId: contacto ? contacto.id : null };
+
   const [opcao, ...resto] = partes;
 
   if (opcao === '1') return menuEvangelizacao(membro, resto);
-  if (opcao === '9') return menuSair(membro, contactoActivo, resto);
-
-  if (opcao === '2') return menuBiblia(resto);
-  if (opcao === '3') return menuVersiculo(telefone, resto);
-  if (opcao === '4') return menuMensagens(telefone, resto);
-  if (opcao === '5') return menuDesafio(resto);
-  if (opcao === '6') return menuOracao(telefone, membro || contactoActivo, resto);
+  if (opcao === '2') return menuBiblia(resto, { contactoId: pessoa.contactoId, sessionId });
+  if (opcao === '3') return menuVersiculo(pessoa, resto);
+  if (opcao === '4') return menuMensagens(pessoa, resto);
+  if (opcao === '5') return menuDesafios(pessoa, resto);
+  if (opcao === '6') return menuOracao(pessoa, resto);
   if (opcao === '7') return menuIdioma(resto);
-  if (opcao === '8' && resto.length === 0) return minhaConta(telefone, membro, contactoActivo);
+  if (opcao === '8') return menuMinhaConta(pessoa, resto);
+  if (opcao === '9') return menuSair(pessoa, resto);
 
   return terminar(textos.opcaoInvalida);
 }
@@ -112,7 +111,7 @@ async function menuEvangelizacao(membro, partes) {
   const [opcao, ...resto] = partes;
 
   if (opcao === '1') return passosDoRegisto(membro, resto);
-  if (opcao === '2' && resto.length === 0) return meusRegistos(membro);
+  if (opcao === '2' && resto.length === 0) return pessoasQueAcompanho(membro);
   if (opcao === '3' && resto.length === 0) return estatisticas(membro);
 
   return terminar(textos.opcaoInvalida);
@@ -162,20 +161,20 @@ async function registarContacto(membro, nome, telefone, existente) {
   return terminar(textos.registado(nome), () => enviarBoasVindas({ id: contactoId, nome, telefone }));
 }
 
-// As ultimas pessoas que este membro registou
-async function meusRegistos(membro) {
-  const { total } = await contarRegistos(membro.id);
-  if (total === 0) return continuar(textos.semRegistos);
+// As pessoas activas que este membro registou, com o numero para lhes ligar
+async function pessoasQueAcompanho(membro) {
+  const { activos } = await contarRegistos(membro.id);
+  if (activos === 0) return continuar(textos.semPessoas);
 
-  const ultimos = await consultar(
-    'SELECT nome, estado FROM contactos WHERE registado_por = ? ORDER BY criado_em DESC, id DESC LIMIT ?',
-    [membro.id, MAX_REGISTOS_NO_ECRA]
+  const pessoas = await consultar(
+    "SELECT nome, telefone FROM contactos WHERE registado_por = ? AND estado = 'activo' ORDER BY criado_em DESC, id DESC LIMIT ?",
+    [membro.id, MAX_PESSOAS_NO_ECRA]
   );
-  const linhas = ultimos
-    .map((pessoa) => `- ${pessoa.nome.slice(0, 18)}${pessoa.estado === 'activo' ? '' : textos.marcaSaiu}`)
+  const linhas = pessoas
+    .map((pessoa) => `- ${pessoa.nome.slice(0, 12).trim()} ${pessoa.telefone.replace(/^\+258/, '')}`)
     .join('\n');
 
-  return continuar(textos.meusRegistos(total, linhas));
+  return continuar(textos.pessoasQueAcompanho(activos, linhas));
 }
 
 async function estatisticas(membro) {
@@ -191,78 +190,131 @@ async function contarRegistos(membroId) {
   return { total: Number(linhas[0].total) || 0, activos: Number(linhas[0].activos) || 0 };
 }
 
-// ---------- 2. Biblia (poucas passagens; as compridas vao em varios ecras) ----------
-async function menuBiblia(partes) {
-  if (partes.length === 0) return continuar(textos.menuBiblia(passagens.map((passagem) => passagem.nome)));
-
-  // Depois do numero da passagem, cada "1" e um "Mais" (ecra seguinte)
-  const [escolha, ...mais] = partes;
-  const passagem = passagens[Number(escolha) - 1];
-  if (!/^\d+$/.test(escolha) || !passagem || mais.some((parte) => parte !== '1')) return terminar(textos.opcaoInvalida);
-
-  const texto = await buscarPassagem(passagem);
-  if (!texto) return mais.length === 0 ? continuar(textos.passagemIndisponivel) : terminar(textos.opcaoInvalida);
-
-  const espaco = MAX_ECRA - textos.passagem(passagem.nome, '', true).length;
-  const paginas = partirEmPaginas(tirarAcentos(texto), espaco);
-  if (mais.length >= paginas.length) return terminar(textos.opcaoInvalida);
-
-  return continuar(textos.passagem(passagem.nome, paginas[mais.length], mais.length < paginas.length - 1));
-}
-
 // ---------- 3. Versiculo do dia ----------
-async function menuVersiculo(telefone, partes) {
+async function menuVersiculo(pessoa, partes) {
   const { referencia, texto, sms } = await buscarVersiculoDoDia();
 
   if (partes.length === 0) return continuar(ecraComTexto((t) => textos.versiculo(referencia, t), tirarAcentos(texto)));
   if (partes.length === 1 && partes[0] === '1') {
-    return terminar(textos.versiculoEnviado, () =>
-      enviarSmsPedido(telefone, sms || textosSms.versiculoDoDia(referencia, texto))
-    );
+    return responderComSms(pessoa.telefone, sms || textosSms.versiculoDoDia(referencia, texto));
   }
   return terminar(textos.opcaoInvalida);
 }
 
 // ---------- 4. Mensagens ----------
-async function menuMensagens(telefone, partes) {
-  const { resumo } = await buscarResumoCulto();
-
+async function menuMensagens(pessoa, partes) {
   if (partes.length === 0) return continuar(textos.menuMensagens);
-  if (partes.length === 1 && partes[0] === '1') return continuar(ecraComTexto(textos.resumoCulto, tirarAcentos(resumo)));
-  if (partes.length === 1 && partes[0] === '2') {
-    return terminar(textos.resumoEnviado, () => enviarSmsPedido(telefone, textosSms.resumoCulto(resumo)));
+
+  const [opcao, ...resto] = partes;
+
+  if (opcao === '1' && resto.length === 0) {
+    const { resumo } = await buscarResumoCulto();
+    return continuar(ecraComTexto(textos.resumoCulto, tirarAcentos(resumo)));
+  }
+  if (opcao === '2' && resto.length === 0) {
+    const { resumo } = await buscarResumoCulto();
+    return responderComSms(pessoa.telefone, textosSms.resumoCulto(resumo));
+  }
+  if (opcao === '3') {
+    const mensagem = buscarMensagemDeEsperanca();
+    if (resto.length === 0) return continuar(ecraComTexto(textos.mensagemDeEsperanca, tirarAcentos(mensagem)));
+    if (resto.length === 1 && resto[0] === '1') {
+      return responderComSms(pessoa.telefone, textosSms.mensagemDeEsperanca(mensagem));
+    }
   }
   return terminar(textos.opcaoInvalida);
 }
 
-// ---------- 5. Desafio do dia ----------
-async function menuDesafio(partes) {
-  const { pergunta, opcoes, certa, referencia } = await buscarDesafioDoDia();
+// ---------- 5. Desafios ----------
+async function menuDesafios(pessoa, partes) {
+  if (partes.length === 0) return continuar(textos.menuDesafios);
 
-  if (partes.length === 0) return continuar(textos.desafio(pergunta, opcoes));
+  const [opcao, ...resto] = partes;
+
+  if (opcao === '1') return desafioDoDia(pessoa, resto);
+  if (opcao === '2' && resto.length === 0) return minhaPontuacao(pessoa);
+
+  return terminar(textos.opcaoInvalida);
+}
+
+// Uma pergunta por dia. A primeira resposta e a que conta (tabela quiz_respostas).
+async function desafioDoDia(pessoa, partes) {
+  const desafio = await buscarDesafioDoDia();
+  const respostaCerta = desafio.opcoes[desafio.certa - 1];
+  const podeGuardar = pessoa.contactoId && desafio.id;
+
+  if (podeGuardar) {
+    const anteriores = await consultar('SELECT certa FROM quiz_respostas WHERE contacto_id = ? AND pergunta_id = ?', [
+      pessoa.contactoId,
+      desafio.id,
+    ]);
+    if (anteriores.length > 0) {
+      if (partes.length > 1) return terminar(textos.opcaoInvalida);
+      return continuar(textos.desafioJaRespondido(Number(anteriores[0].certa) === 1, respostaCerta));
+    }
+  }
+
+  if (partes.length === 0) return continuar(textos.desafio(desafio.pergunta, desafio.opcoes));
 
   const escolha = Number(partes[0]);
-  if (partes.length > 1 || !Number.isInteger(escolha) || escolha < 1 || escolha > opcoes.length) {
+  if (partes.length > 1 || !Number.isInteger(escolha) || escolha < 1 || escolha > desafio.opcoes.length) {
     return terminar(textos.opcaoInvalida);
   }
+
+  const acertou = escolha === desafio.certa;
+  if (podeGuardar) {
+    await consultar('INSERT IGNORE INTO quiz_respostas (contacto_id, pergunta_id, escolha, certa) VALUES (?, ?, ?, ?)', [
+      pessoa.contactoId,
+      desafio.id,
+      escolha,
+      acertou ? 1 : 0,
+    ]);
+  }
   return continuar(
-    escolha === certa ? textos.desafioCerto(referencia) : textos.desafioErrado(opcoes[certa - 1], referencia)
+    acertou ? textos.desafioCerto(desafio.referencia) : textos.desafioErrado(respostaCerta, desafio.referencia)
   );
 }
 
-// ---------- 6. Oracao: a pessoa pede para a equipa lhe ligar ----------
-async function menuOracao(telefone, conta, partes) {
-  if (partes.length === 0) return continuar(textos.confirmarOracao);
-  if (partes.length > 1 || partes[0] !== '1') return terminar(textos.opcaoInvalida);
+async function minhaPontuacao(pessoa) {
+  if (!pessoa.contactoId) return continuar(textos.pontuacaoSemRegisto);
 
-  // Um pedido por atender de cada vez, para a equipa nao ver repetidos
-  const porAtender = await consultar("SELECT id FROM pedidos_oracao WHERE telefone = ? AND estado = 'novo' LIMIT 1", [
-    telefone,
+  const linhas = await consultar('SELECT COUNT(*) AS total, SUM(certa) AS certas FROM quiz_respostas WHERE contacto_id = ?', [
+    pessoa.contactoId,
   ]);
-  if (porAtender.length > 0) return terminar(textos.oracaoJaPedida);
+  return continuar(textos.pontuacao(Number(linhas[0].certas) || 0, Number(linhas[0].total) || 0));
+}
 
-  await consultar('INSERT INTO pedidos_oracao (nome, telefone) VALUES (?, ?)', [conta.nome, telefone]);
-  return terminar(textos.oracaoGuardada);
+// ---------- 6. Oracao: a pessoa pede para a equipa lhe ligar ----------
+async function menuOracao(pessoa, partes) {
+  if (partes.length === 0) return continuar(textos.menuOracao);
+
+  const [opcao, ...resto] = partes;
+
+  if (opcao === '1') {
+    if (resto.length === 0) return continuar(textos.confirmarOracao);
+    if (resto.length > 1 || resto[0] !== '1') return terminar(textos.opcaoInvalida);
+
+    // Um pedido por atender de cada vez, para a equipa nao ver repetidos
+    const porAtender = await consultar("SELECT id FROM pedidos_oracao WHERE telefone = ? AND estado = 'novo' LIMIT 1", [
+      pessoa.telefone,
+    ]);
+    if (porAtender.length > 0) return terminar(textos.oracaoJaPedida);
+
+    await consultar('INSERT INTO pedidos_oracao (nome, telefone) VALUES (?, ?)', [pessoa.conta.nome, pessoa.telefone]);
+    return terminar(textos.oracaoGuardada);
+  }
+
+  if (opcao === '2' && resto.length === 0) {
+    const pedidos = await consultar(
+      'SELECT estado, criado_em FROM pedidos_oracao WHERE telefone = ? ORDER BY criado_em DESC, id DESC LIMIT 1',
+      [pessoa.telefone]
+    );
+    if (pedidos.length === 0) return continuar(textos.semPedidosDeOracao);
+    const estado = textos.estadosDaOracao[pedidos[0].estado] || pedidos[0].estado;
+    return continuar(textos.estadoDaOracao(formatarData(pedidos[0].criado_em), estado));
+  }
+
+  return terminar(textos.opcaoInvalida);
 }
 
 // ---------- 7. Idioma (por agora so Portugues) ----------
@@ -275,31 +327,41 @@ function menuIdioma(partes) {
 }
 
 // ---------- 8. Minha conta ----------
-function minhaConta(telefone, membro, contactoActivo) {
-  const conta = membro || contactoActivo;
-  const tipo = membro ? textos.tipoMembro : textos.tipoContacto;
-  return continuar(textos.minhaConta(conta.nome.slice(0, 40), telefone, tipo, formatarData(conta.criado_em)));
+async function menuMinhaConta(pessoa, partes) {
+  if (partes.length === 0) return continuar(textos.menuMinhaConta);
+
+  const [opcao, ...resto] = partes;
+
+  if (opcao === '1' && resto.length === 0) {
+    const tipo = pessoa.membro ? textos.tipoMembro : textos.tipoContacto;
+    return continuar(
+      textos.minhaConta(pessoa.conta.nome.slice(0, 40), pessoa.telefone, tipo, formatarData(pessoa.conta.criado_em))
+    );
+  }
+  if (opcao === '2') return menuSair(pessoa, resto); // cancelar a conta e o mesmo que sair
+
+  return terminar(textos.opcaoInvalida);
 }
 
 // ---------- 9. Sair (com confirmacao) ----------
-async function menuSair(membro, contactoActivo, partes) {
+async function menuSair(pessoa, partes) {
   if (partes.length === 0) {
-    return continuar(membro ? textos.confirmarSairMembro : textos.confirmarSairContacto);
+    return continuar(pessoa.membro ? textos.confirmarSairMembro : textos.confirmarSairContacto);
   }
   if (partes.length > 1 || partes[0] !== '1') return terminar(textos.opcaoInvalida);
 
-  if (membro) await desactivarMembro(membro.id);
-  if (contactoActivo) await sairDoServico(contactoActivo.id);
+  if (pessoa.membro) await desactivarMembro(pessoa.membro.id);
+  if (pessoa.contactoActivo) await sairDoServico(pessoa.contactoActivo.id);
   return terminar(textos.saiu);
 }
 
 // Rota: POST /callbacks/:segredo/ussd
 async function rotaUssd(pedido, resposta) {
-  const { phoneNumber, text } = pedido.body;
+  const { phoneNumber, text, sessionId } = pedido.body;
   let resultado;
 
   try {
-    resultado = await tratarUssd(phoneNumber, text || '');
+    resultado = await tratarUssd(phoneNumber, text || '', sessionId);
   } catch (erro) {
     console.error('[ussd] erro:', erro);
     resultado = terminar(textos.erroTemporario);

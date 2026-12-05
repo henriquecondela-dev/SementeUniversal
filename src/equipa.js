@@ -71,6 +71,30 @@ rotas.get('/pedidos-oracao', async (pedido, resposta) => {
   resposta.json({ ok: true, dados: pedidos });
 });
 
+// ---------- Resumo para a equipa (so leitura) ----------
+rotas.get('/resumo', async (pedido, resposta) => {
+  const contar = async (sql) => {
+    const totais = {};
+    for (const linha of await consultar(sql)) totais[linha.estado] = Number(linha.total);
+    return totais;
+  };
+  const membros = await consultar('SELECT COUNT(*) AS total FROM membros WHERE activo = 1');
+  const contactos = await contar('SELECT estado, COUNT(*) AS total FROM contactos GROUP BY estado');
+  const oracoes = await contar('SELECT estado, COUNT(*) AS total FROM pedidos_oracao GROUP BY estado');
+  const sms = await contar('SELECT estado, COUNT(*) AS total FROM sms_enviados GROUP BY estado');
+
+  resposta.json({
+    ok: true,
+    dados: {
+      membros_activos: Number(membros[0].total),
+      contactos_activos: contactos.activo || 0,
+      contactos_que_sairam: contactos.inactivo || 0,
+      pedidos_oracao: { por_atender: oracoes.novo || 0, atendidos: oracoes.atendido || 0 },
+      sms: { enviados: sms.enviado || 0, falhados: sms.falhou || 0 },
+    },
+  });
+});
+
 // ---------- Broadcast de SMS ----------
 rotas.post('/broadcast', async (pedido, resposta) => {
   const mensagem = tirarAcentos(String(pedido.body.mensagem || '')).trim();

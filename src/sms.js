@@ -55,10 +55,13 @@ async function enviarBoasVindas(contacto) {
 
 // SMS que a propria pessoa pediu no USSD (versiculo, resumo do culto).
 // Nao fica em sms_enviados: essa tabela so aceita os tipos boas_vindas e broadcast.
+// Devolve true so se a Africa's Talking aceitou o SMS.
 async function enviarSmsPedido(telefone, texto) {
   const mensagem = tirarAcentos(texto).slice(0, LIMITE_SMS);
   const resultado = await enviarSms([telefone], mensagem);
-  console.log(`[sms] pedido por USSD para ${telefone}: ${resultado[telefone] === true ? 'enviado' : 'falhou'}`);
+  const aceite = resultado[telefone] === true;
+  console.log(`[sms] pedido por USSD para ${telefone}: ${aceite ? 'enviado' : 'falhou'}`);
+  return aceite;
 }
 
 // Envia a mensagem a todos os contactos activos, em lotes. Devolve o resumo.
