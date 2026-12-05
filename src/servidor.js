@@ -13,6 +13,12 @@ const app = express();
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
+// Pedido sem dados: o corpo fica vazio em vez de dar erro interno
+app.use((pedido, resposta, seguinte) => {
+  pedido.body = pedido.body || {};
+  seguinte();
+});
+
 // Mostra cada pedido no terminal
 app.use((pedido, resposta, seguinte) => {
   console.log(new Date().toLocaleTimeString(), pedido.method, pedido.path.replace(config.segredoCallback, '***'));

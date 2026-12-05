@@ -1,38 +1,3 @@
-# Dependências
 node_modules/
-
-# Variáveis de ambiente e segredos (chaves JWT, URL do banco, portas)
 .env
-.env.local
-.env.*.local
-
-# Uploads locais de usuários (imagens/PDFs enviados via Multer, etc.)
-uploads/
-public/uploads/
-temp/
-tmp/
-
-# Banco de dados local (caso use SQLite em desenvolvimento)
-*.sqlite
-*.sqlite3
-*.db
-
-# Pastas de build (caso use TypeScript, Babel ou bundlers)
-dist/
-build/
-
-# Logs e depuração
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-
-# Testes e cobertura
-coverage/
-
-# Sistema operacional e editores
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
+public/audios/*.mp3
