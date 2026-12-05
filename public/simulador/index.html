@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="../admin/logo.svg">
+<title>Semente Universal</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(circle at 50% 30%, #f1f2f5, #dcdee4); color: #15171c;
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* ---------- O telefone ---------- */
+  .telefone {
+    width: 352px; padding: 14px 18px 26px;
+    background: linear-gradient(180deg, #2b2e36 0%, #1e2026 28%, #17181d 100%);
+    border-radius: 48px 48px 42px 42px;
+    box-shadow: 0 30px 60px rgba(20, 24, 32, .35), 0 6px 14px rgba(0, 0, 0, .3),
+      inset 0 0 0 1.5px #3b3e48, inset 0 2px 1px 2px rgba(255, 255, 255, .06);
+  }
+  .topo { display: flex; justify-content: center; align-items: center; gap: 12px; height: 14px; padding-left: 20px; }
+  .altifalante { width: 60px; height: 6px; border-radius: 3px; background: #07080a; box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 255, 255, .08); }
+  .camara { width: 8px; height: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #3f5078, #0a0c12 70%); }
+  .marca { text-align: center; font: 700 10.5px system-ui, sans-serif; letter-spacing: .36em; color: #eceef2; padding: 7px 0 9px; }
+  .moldura { background: #0a0b0e; border-radius: 16px; padding: 6px; box-shadow: inset 0 0 0 1px #2d3039; }
+  .ecra {
+    height: 372px; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
+    background: #f3f4f6; color: #15171c; font-size: 14.5px; line-height: 1.38;
+  }
+  .barra {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 5px 10px;
+    background: #15171c; color: #eceef2; font-size: 11px; font-weight: 600;
+  }
+  .barra #hora { opacity: .8; }
+  .estado { justify-self: end; display: flex; align-items: center; gap: 7px; }
+  .sinal { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+  .sinal i { width: 3px; border-radius: 1px; background: #eceef2; }
+  .sinal i:nth-child(1) { height: 4px; } .sinal i:nth-child(2) { height: 6px; }
+  .sinal i:nth-child(3) { height: 9px; } .sinal i:nth-child(4) { height: 11px; opacity: .35; }
+  .bateria { width: 20px; height: 10px; border: 1.5px solid #eceef2; border-radius: 3px; padding: 1px; }
+  .bateria::before { content: ""; display: block; width: 65%; height: 100%; background: #eceef2; border-radius: 1px; }
+
+  .corpo-ecra { flex: 1; min-height: 0; overflow: auto; padding: 10px 12px 8px; display: flex; flex-direction: column; }
+  .conteudo { flex: 1; white-space: pre-wrap; word-break: break-word; scrollbar-width: thin; }
+  .conteudo.centro { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; }
+  .grande { font-size: 24px; font-weight: 700; letter-spacing: .02em; }
+  .pequeno { font-size: 12.5px; opacity: .75; }
+  .folha { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .escrever { margin-top: 10px; }
+  .telefone .escrever input:focus-visible { outline: none; }
+  .escrever input {
+    width: 100%; border: 0; border-bottom: 2px solid #1b7a3f; border-radius: 0; background: none; padding: 6px 2px 4px;
+    font: inherit; font-weight: 600; color: #15171c; outline: none;
+  }
+
+  /* USSD e SMS ocupam o ecra inteiro, como num telefone de teclas */
+  .ecra.ussd .corpo-ecra, .ecra.ussd-fim .corpo-ecra, .ecra.sms .corpo-ecra, .ecra.escolher .corpo-ecra { padding: 12px 14px 10px; background: #f3f4f6; }
+  .ecra.ussd .conteudo, .ecra.ussd-fim .conteudo, .ecra.sms .conteudo, .ecra.escolher .conteudo { overflow: auto; white-space: normal; }
+
+  /* Ao ligar o telefone: escolher de quem e (admins e membros que estao na base de dados) */
+  .grupo { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #1b7a3f; margin: 12px 0 3px; }
+  .grupo:first-child { margin-top: 0; }
+  .telefone .opcao.pessoa { width: 100%; justify-content: space-between; padding: 5px 4px; border-bottom: 1px solid #e1e3e8; border-radius: 0; }
+  .pessoa .quem { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pessoa .num { font-size: 11.5px; opacity: .65; flex: none; }
+  .papel { font-size: 13px; font-weight: 600; margin-top: 10px; padding: 3px 12px; border-radius: 99px; background: rgba(255, 255, 255, .2); }
+  .texto-ussd { margin: 0 0 2px; }
+  .texto-ussd + .texto-ussd { margin-top: 4px; }
+  .opcoes { display: grid; gap: 1px; margin-top: 12px; padding-top: 8px; border-top: 1px solid #d3d6dd; }
+  .opcoes:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .telefone .opcao {
+    display: flex; gap: 8px; align-items: baseline; text-align: left; border: 0; background: none; padding: 4px 4px; border-radius: 6px;
+    font: inherit; color: inherit;
+  }
+  .opcao b { min-width: 14px; color: #1b7a3f; }
+  .opcao:hover { background: #e6efe9; }
+  .cursor::after { content: "|"; font-weight: 400; animation: piscar 1s steps(1) infinite; }
+
+  /* Ecra de repouso: papel de parede com o relogio */
+  .ecra.repouso .corpo-ecra {
+    padding: 0; color: #fff;
+    background:
+      radial-gradient(120% 60% at 30% 118%, rgba(255, 255, 255, .16) 0 49%, transparent 50%),
+      radial-gradient(140% 70% at 80% 128%, rgba(255, 255, 255, .10) 0 49%, transparent 50%),
+      radial-gradient(circle at 50% 36%, #35ad5d 0%, #1b7a3f 42%, #0b4321 100%);
+  }
+  .ecra.repouso .conteudo.centro { gap: 0; }
+  .relogio { font-size: 52px; font-weight: 800; line-height: 1; letter-spacing: -.02em; text-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+  .data { font-size: 13px; font-weight: 600; margin: 4px 0 12px; text-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+  .logo {
+    width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #fff, #dfe6df); box-shadow: 0 6px 16px rgba(0, 0, 0, .3);
+  }
+  .logo svg, .logo img { width: 56px; height: 56px; display: block; }
+  .nome { font-size: 40px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; margin-top: 6px; text-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+
+  /* Chamada a chegar e em curso: fundo escuro */
+  .ecra.a-tocar .corpo-ecra, .ecra.chamada .corpo-ecra { background: linear-gradient(180deg, #17341f, #0c1f13); color: #f1f5f1; }
+
+  .chamada-quem { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .chamada-tempo { font-size: 17px; font-variant-numeric: tabular-nums; color: #b9d8c2; margin-top: 4px; }
+  .chamada-digitos { font-size: 26px; font-weight: 600; letter-spacing: .1em; min-height: 36px; margin-top: 14px; }
+
+  /* Mensagem recebida */
+  .sms-cabeca { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #1b7a3f; margin-bottom: 6px; }
+
+  .teclas-ecra { display: flex; justify-content: space-between; background: #e6e7eb; border-top: 1px solid #cfd2d9; min-height: 34px; }
+  .teclas-ecra button { border: 0; background: none; padding: 8px 12px; font: 700 13px system-ui, sans-serif; color: #15171c; }
+
+  @keyframes piscar { 50% { opacity: 0; } }
+  @keyframes tocar { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-12deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(8deg); } }
+  .a-tocar-icone { animation: tocar .7s infinite; display: inline-block; font-size: 34px; }
+  @media (prefers-reduced-motion: reduce) { .a-tocar-icone, .cursor::after { animation: none; } }
+
+
+  /* Teclas de funcao (as que escolhem o que esta escrito no fundo do ecra) e C para apagar */
+  .funcoes { display: grid; grid-template-columns: 1fr 76px 1fr; gap: 14px; margin-top: 14px; }
+  .funcoes button {
+    border: 0; border-radius: 10px; height: 34px; color: #f1f2f5; font: 800 15px system-ui, sans-serif;
+    background: linear-gradient(180deg, #3a3d47, #24262d); box-shadow: 0 3px 0 rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+  .funcoes .apagar { font-size: 13px; letter-spacing: .04em; }
+  .accoes { display: grid; grid-template-columns: 1fr 100px 1fr; gap: 14px; align-items: center; margin: 16px 0 14px; }
+  .accoes > button {
+    border: 0; border-radius: 12px; height: 50px; display: grid; place-items: center; color: #fff;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .28);
+  }
+  .accoes svg { width: 26px; height: 26px; }
+  .ligar { background: linear-gradient(180deg, #2ebd5c, #1c9443); } .desligar { background: linear-gradient(180deg, #f2392d, #d01f17); }
+  .navegar {
+    width: 100px; height: 100px; border-radius: 50%; display: grid; place-items: center; margin: -8px 0;
+    background: radial-gradient(circle, #1b1d22 0 44%, #30333c 45% 47%, #24262d 48% 100%);
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 0 1px #3b3e48;
+  }
+  .navegar { position: relative; }
+  .navegar .seta { position: absolute; left: 50%; width: 44px; height: 20px; margin-left: -22px; background: none; box-shadow: none; border-radius: 8px; font-size: 10px; color: #c3c6d0; }
+  .navegar .seta.cima { top: 1px; } .navegar .seta.baixo { bottom: 1px; }
+  .navegar button {
+    width: 56px; height: 56px; border-radius: 50%; border: 0; color: #f1f2f5; font: 800 13px system-ui, sans-serif;
+    background: linear-gradient(180deg, #3a3d47, #24262d); box-shadow: 0 2px 0 rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .14);
+  }
+  .teclado { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .teclado button {
+    border: 0; border-radius: 28px; height: 58px; color: #f4f5f7;
+    background: linear-gradient(180deg, #31343d, #23252c);
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .1);
+    font: 700 19px system-ui, sans-serif; line-height: 1.15;
+  }
+  .teclado button small { display: block; font-size: 8.5px; font-weight: 600; letter-spacing: .16em; color: #a3a7b3; min-height: 11px; }
+  button { cursor: pointer; touch-action: manipulation; }
+  .telefone button:active { transform: translateY(2px); filter: brightness(1.2); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #7fd49b; outline-offset: 2px; }
+
+  /* ---------- Trocar de telefone (escondido atras de um botao discreto) ---------- */
+  .trocar { position: fixed; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: #9a9eaa; font-size: 20px; line-height: 1; }
+  .trocar:hover { background: rgba(0, 0, 0, .06); color: #15171c; }
+  dialog { border: 0; border-radius: 16px; padding: 18px; width: min(320px, calc(100vw - 32px)); box-shadow: 0 20px 50px rgba(0, 0, 0, .3); }
+  dialog::backdrop { background: rgba(20, 24, 32, .4); }
+  dialog form { display: grid; gap: 10px; }
+  dialog select, dialog input { width: 100%; padding: 10px 12px; border: 1px solid #cfd2d9; border-radius: 10px; font: inherit; background: #fff; color: #15171c; }
+  dialog button { border: 0; border-radius: 10px; padding: 10px; background: #1b7a3f; color: #fff; font: 700 14px system-ui, sans-serif; }
+</style>
+</head>
+<body>
+
+<div class="telefone" id="telefone" aria-label="Telefone de teclas">
+  <div class="topo" aria-hidden="true"><span class="altifalante"></span><span class="camara"></span></div>
+  <div class="marca" aria-hidden="true">SEMENTE</div>
+  <div class="moldura">
+    <div class="ecra escolher" id="ecra">
+      <div class="barra">
+        <span id="rede">Vodacom MZ</span><span id="hora"></span>
+        <span class="estado" aria-hidden="true"><span class="sinal"><i></i><i></i><i></i><i></i></span><span class="bateria"></span></span>
+      </div>
+      <div class="corpo-ecra" aria-live="polite">
+        <div class="folha">
+          <div class="conteudo centro" id="conteudo"></div>
+          <form class="escrever" id="formEscrever" hidden>
+            <input type="text" id="escrita" autocomplete="off" autocapitalize="none" enterkeyhint="send" aria-label="Resposta">
+          </form>
+        </div>
+      </div>
+      <div class="teclas-ecra">
+        <button type="button" id="teclaEsq"></button>
+        <button type="button" id="teclaDir"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="funcoes">
+    <button type="button" id="btnFuncaoEsq" aria-label="Tecla de função esquerda">–</button>
+    <button type="button" class="apagar" id="btnApagar" aria-label="Apagar">C ⌫</button>
+    <button type="button" id="btnFuncaoDir" aria-label="Tecla de função direita">–</button>
+  </div>
+  <div class="accoes">
+    <button class="ligar" id="btnLigar" type="button" aria-label="Ligar ou atender">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+    </button>
+    <span class="navegar">
+      <button type="button" class="seta cima" id="btnCima" aria-label="Subir">▲</button>
+      <button type="button" id="btnOk" aria-label="OK">OK</button>
+      <button type="button" class="seta baixo" id="btnBaixo" aria-label="Descer">▼</button>
+    </span>
+    <button class="desligar" id="btnDesligar" type="button" aria-label="Desligar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 14.5c-.8-.8-1-2-.4-3C4.6 9 8 7.5 12 7.5s7.4 1.5 8.9 4c.6 1 .4 2.2-.4 3l-.9.9a1.5 1.5 0 0 1-1.9.2l-2.2-1.4a1.5 1.5 0 0 1-.7-1.3v-1.1a10 10 0 0 0-5.600 0v1.1c0 .5-.3 1-.7 1.3l-2.2 1.4a1.5 1.5 0 0 1-1.9-.2z"/></svg>
+    </button>
+  </div>
+  <div class="teclado" id="teclado"></div>
+</div>
+
+<button class="trocar" id="btnTrocar" type="button" aria-label="Desligar o telefone e escolher outro contacto">⋯</button>
+<dialog id="dialogo">
+  <form method="dialog" id="formNumero">
+    <input type="tel" id="numero" placeholder="+258..." aria-label="Outro número" required>
+    <button type="submit">OK</button>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const API = '/simulador/api';
+
+  const estado = {
+    modo: 'escolher',       // escolher | repouso | marcar | ussd | ussd-fim | a-tocar | chamada | sms
+    telefone: '',           // vazio ate se escolher de quem e o telefone
+    pessoas: null,          // admins e membros da base de dados (null = ainda a carregar)
+    saudacao: null,         // { nome, papel } mostrado por instantes depois de escolher
+    codigoUssd: '*198#',     // codigo de qualquer pessoa
+    codigoMembros: '*199#',  // codigo dos membros que registam pessoas
+    membro: false,          // este telefone e de um membro?
+    marcado: '',            // digitos marcados em repouso
+    ussd: null,             // { sessao, entradas, texto }
+    chamada: null,          // { sessao, inicio }
+    vistas: new Set(),      // chamadas ja tratadas
+    caixa: [],              // SMS recebidos, o mais recente primeiro
+    smsVisto: null,         // id do ultimo SMS ja mostrado (null = ainda nao se perguntou ao servidor)
+    leitura: null,          // { lista, posicao } enquanto se leem mensagens
+    execucao: 0,            // muda sempre que a chamada recebe novas instrucoes
+    teclas: null,           // funcao que recebe as teclas durante um <GetDigits>
+    apagarTecla: null,      // funcao que tira a ultima tecla ainda nao enviada
+    marcadoChamada: '',     // teclas marcadas durante a chamada (aparecem no ecra)
+    idioma: 'pt',
+  };
+
+  // ------------------------------------------------------------------ Ecra
+  // O que as duas teclas do ecra dizem em cada momento: [esquerda, direita]
+  const TECLAS_ECRA = {
+    escolher: ['', 'Outro'],
+    repouso: [() => (estado.caixa.length ? 'Mensagens' : ''), ''],
+    marcar: ['', 'Apagar'], ussd: ['Enviar', () => ($('escrita').value ? 'Apagar' : 'Cancelar')], 'ussd-fim': ['OK', ''],
+    'a-tocar': ['Atender', 'Rejeitar'], chamada: ['', 'Desligar'],
+    sms: [() => (estado.leitura.posicao < estado.leitura.lista.length - 1 ? 'Seguinte' : 'OK'), 'Sair'],
+  };
+  const LOGO = '<img src="../admin/logo.svg" alt="Semente Universal">'; // a logo da Semente Universal
+  const codigoDoTelefone = () => (estado.membro ? estado.codigoMembros : estado.codigoUssd);
+  const horaCurta = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const seguro = (texto) => String(texto).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+  function mostrar(texto, { centro = false } = {}) {
+    $('ecra').className = 'ecra ' + estado.modo;
+    const [esquerda, direita] = TECLAS_ECRA[estado.modo].map((rotulo) => (typeof rotulo === 'function' ? rotulo() : rotulo));
+    $('teclaEsq').textContent = esquerda;
+    $('teclaDir').textContent = direita;
+    $('conteudo').className = 'conteudo' + (centro ? ' centro' : '');
+    $('conteudo').innerHTML = texto;
+  }
+
+  function desenhar() {
+    $('formEscrever').hidden = estado.modo !== 'ussd';
+
+    if (estado.modo === 'escolher') {
+      mostrar(listaDePessoas());
+    } else if (estado.modo === 'repouso' && estado.saudacao) {
+      const { nome, papel } = estado.saudacao;
+      mostrar(`<div class="logo">${LOGO}</div><div class="grande" style="margin-top:12px">${seguro(nome)}</div><div class="pequeno">${seguro(estado.telefone)}</div>${papel ? `<div class="papel">${papel}</div>` : ''}`, { centro: true });
+    } else if (estado.modo === 'repouso') {
+      const data = new Date().toLocaleDateString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short' });
+      mostrar(`<div class="relogio" id="relogio">${horaCurta()}</div><div class="data">${seguro(data)}</div><div class="logo">${LOGO}</div><div class="nome">semente</div>`, { centro: true });
+    } else if (estado.modo === 'marcar') {
+      mostrar(`<div class="grande">${seguro(estado.marcado)}</div>`, { centro: true });
+    } else if (estado.modo === 'ussd' || estado.modo === 'ussd-fim') {
+      mostrar(formatarUssd(estado.ussd.texto));
+    } else if (estado.modo === 'a-tocar') {
+      mostrar('<div class="a-tocar-icone">📞</div><div class="grande">Semente</div>', { centro: true });
+    } else if (estado.modo === 'sms') {
+      const { lista, posicao } = estado.leitura;
+      const mensagem = lista[posicao];
+      const hora = new Date(mensagem.enviado_em).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      mostrar(`<div class="sms-cabeca">Semente · ${hora} · ${posicao + 1}/${lista.length}</div><div style="white-space:pre-wrap">${seguro(mensagem.mensagem)}</div>`);
+    }
+  }
+
+  // Ecra de arranque: quem esta na base de dados, por tipo. O tipo decide o menu que o telefone abre:
+  // o admin regista pessoas, o membro recebe a Palavra. (As igrejas entram no painel web.)
+  function listaDePessoas() {
+    if (!estado.pessoas) return '<p class="texto-ussd pequeno">A procurar contactos...</p>';
+    const linha = (pessoa, indice) => `<button type="button" class="opcao pessoa" data-pessoa="${indice}"><span class="quem">${seguro(pessoa.nome)}</span><span class="num">${seguro(pessoa.telefone)}</span></button>`;
+    const grupo = (titulo, admin) => {
+      const linhas = estado.pessoas.map((pessoa, indice) => (pessoa.admin === admin ? linha(pessoa, indice) : '')).join('');
+      return linhas ? `<div class="grupo">${titulo}</div>${linhas}` : '';
+    };
+    const html = grupo('Admins · registam', true) + grupo('Membros', false);
+    return html || '<p class="texto-ussd">Ainda não há contactos na base de dados.</p><p class="texto-ussd pequeno">Usa «Outro» para escrever um número.</p>';
+  }
+
+  // Arruma o texto do USSD: o texto fica em cima e as opcoes ("1. Biblia", "1.Seguinte 2.SMS")
+  // ficam separadas, uma por linha. Tocar numa opcao e o mesmo que marcar o numero e enviar.
+  function formatarUssd(texto) {
+    const blocos = [];
+    const juntar = (tipo, html) => {
+      const ultimo = blocos[blocos.length - 1];
+      if (ultimo && ultimo.tipo === tipo) ultimo.html += html; else blocos.push({ tipo, html });
+    };
+    const opcao = (tecla, rotulo) => `<button type="button" class="opcao" data-tecla="${tecla}"><b>${tecla}</b><span>${seguro(rotulo)}</span></button>`;
+
+    for (const linha of texto.split('\n')) {
+      const varias = linha.trim().split(/\s+/);
+      const uma = linha.match(/^(\d{1,2})\.\s*(\S.*)$/);
+      if (varias.length > 1 && varias.every((parte) => /^\d\.\S+$/.test(parte))) {
+        for (const parte of varias) juntar('opcoes', opcao(parte[0], parte.slice(2)));
+      } else if (uma) {
+        juntar('opcoes', opcao(uma[1], uma[2]));
+      } else if (linha.trim()) {
+        juntar('texto', `<p class="texto-ussd">${seguro(linha)}</p>`);
+      }
+    }
+    return blocos.map((bloco) => (bloco.tipo === 'opcoes' ? `<div class="opcoes">${bloco.html}</div>` : bloco.html)).join('');
+  }
+
+  // Ecra da chamada, como num telefone verdadeiro: com quem se fala, ha quanto tempo e as
+  // teclas marcadas. O menu nao aparece escrito; ouve-se, e responde-se com o teclado.
+  function desenharChamada() {
+    if (estado.modo !== 'chamada' || !estado.chamada) return;
+    const segundos = Math.floor((Date.now() - estado.chamada.inicio) / 1000);
+    const tempo = `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`;
+    mostrar(
+      `<div class="pequeno">Em chamada</div><div class="chamada-quem">Semente Universal</div><div class="chamada-tempo">${tempo}</div><div class="chamada-digitos">${seguro(estado.marcadoChamada.slice(-14))}</div>`,
+      { centro: true }
+    );
+  }
+
+  // O telefone encolhe (ou cresce um pouco, num ecra grande) para caber inteiro em qualquer ecra
+  function ajustar() {
+    const telefone = $('telefone');
+    telefone.style.zoom = 1;
+    const escala = Math.min(1.3,(innerHeight - 20) / telefone.offsetHeight, (innerWidth - 12) / telefone.offsetWidth);
+    telefone.style.zoom = escala;
+  }
+
+  async function enviar(caminho, dados) {
+    const resposta = await fetch(API + caminho, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(dados),
+    });
+    return { texto: await resposta.text(), idioma: resposta.headers.get('X-Idioma') || 'pt', ok: resposta.ok };
+  }
+
+  // ------------------------------------------------------------------- USSD
+  // A rede corta a sessao USSD ao fim de 180 segundos, como num telefone verdadeiro
+  const USSD_SEGUNDOS = 180;
+  let cortarUssd = null;
+
+  async function abrirUssd(codigo) {
+    const sessao = 'sim-ussd-' + Math.random().toString(36).slice(2);
+    estado.ussd = { sessao, codigo, entradas: [], texto: '' };
+    clearTimeout(cortarUssd);
+    cortarUssd = setTimeout(() => {
+      if (!estado.ussd || estado.ussd.sessao !== sessao || estado.modo !== 'ussd') return;
+      estado.ussd.texto = 'A sessão terminou: passaram ' + USSD_SEGUNDOS + ' segundos. Marca o código outra vez.';
+      estado.modo = 'ussd-fim';
+      estado.fimEm = Date.now();
+      desenhar();
+    }, USSD_SEGUNDOS * 1000);
+    estado.modo = 'ussd';
+    $('escrita').value = '';
+    await pedirUssd();
+  }
+
+  async function pedirUssd() {
+    const { sessao, codigo, entradas } = estado.ussd;
+    mostrar('<div class="pequeno">...</div>', { centro: true });
+    let resposta;
+    try {
+      resposta = await enviar('/ussd', { sessionId: sessao, serviceCode: codigo, phoneNumber: estado.telefone, text: entradas.join('*') });
+    } catch (erro) {
+      resposta = { texto: 'END Sem rede.' };
+    }
+    if (!estado.ussd) return; // a pessoa desligou entretanto
+
+    const continua = resposta.texto.startsWith('CON ');
+    estado.ussd.texto = resposta.texto.replace(/^(CON|END) /, '');
+    estado.modo = continua ? 'ussd' : 'ussd-fim';
+    estado.fimEm = Date.now();
+    $('escrita').value = '';
+    desenhar();
+    ajustar();
+    if (continua && matchMedia('(pointer: fine)').matches) $('escrita').focus({ preventScroll: true });
+    setTimeout(actualizar, 700); // os SMS e as chamadas pedidas pelo USSD aparecem logo a seguir
+  }
+
+  function responderUssd() {
+    const entrada = $('escrita').value.trim();
+    if (!entrada || estado.modo !== 'ussd' || !estado.ussd) return;
+    estado.ussd.entradas.push(entrada);
+    pedirUssd();
+  }
+
+  // -------------------------------------------------------------- Mensagens
+  function abrirMensagens(lista) {
+    if (!lista.length) return;
+    estado.leitura = { lista, posicao: 0 };
+    estado.ussd = null; estado.marcado = '';
+    estado.modo = 'sms';
+    desenhar();
+    ajustar();
+  }
+
+  function mensagemSeguinte() {
+    if (estado.leitura.posicao < estado.leitura.lista.length - 1) { estado.leitura.posicao++; desenhar(); }
+    else sairParaRepouso();
+  }
+
+  function sairParaRepouso() {
+    estado.leitura = null; estado.ussd = null; estado.marcado = '';
+    estado.modo = estado.telefone ? 'repouso' : 'escolher'; // sem contacto escolhido, o telefone nao faz nada
+    desenhar();
+    ajustar();
+  }
+
+  // --------------------------------------------------------------- Chamadas
+  let contextoAudio = null;
+  let toque = null;
+  const leitor = new Audio();
+
+  function apitar(frequencia, duracao) {
+    try {
+      contextoAudio = contextoAudio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = contextoAudio.createOscillator();
+      const g = contextoAudio.createGain();
+      o.frequency.value = frequencia; g.gain.value = 0.06;
+      o.connect(g).connect(contextoAudio.destination);
+      o.start(); o.stop(contextoAudio.currentTime + duracao);
+    } catch (erro) { /* sem som: o ecra avisa na mesma */ }
+  }
+  function comecarToque() { pararToque(); toque = setInterval(() => apitar(880, 0.35), 900); }
+  function pararToque() { clearInterval(toque); toque = null; }
+
+  function pararSom() {
+    leitor.pause();
+    leitor.removeAttribute('src');
+    if (window.speechSynthesis) speechSynthesis.cancel();
+  }
+
+  // Toca um MP3 do servidor. Termina quando o audio acaba ou quando a pessoa carrega numa tecla.
+  function tocarAudio(url, vivo) {
+    return new Promise((terminar) => {
+      const caminho = new URL(url, location.href).pathname; // o MP3 vem sempre deste servidor
+      desenharChamada();
+      leitor.src = caminho;
+      leitor.onended = leitor.onerror = () => terminar();
+      estado.interromper = terminar;
+      leitor.play().catch(() => terminar());
+      const vigia = setInterval(() => { if (!vivo()) { clearInterval(vigia); terminar(); } }, 200);
+    });
+  }
+
+  // Le um texto em voz alta (quando ainda nao ha MP3). No ecra fica so a chamada, sem o texto.
+  function lerTexto(texto, vivo) {
+    return new Promise((terminar) => {
+      desenharChamada();
+      estado.interromper = terminar;
+      const linguas = { pt: 'pt-PT', en: 'en-GB', sena: 'pt-PT', ndau: 'pt-PT' };
+      const espera = setTimeout(terminar, 1200 + texto.length * 75); // rede de seguranca
+      const acabar = () => { clearTimeout(espera); terminar(); };
+      if (window.speechSynthesis) {
+        const fala = new SpeechSynthesisUtterance(texto);
+        fala.lang = linguas[estado.idioma] || 'pt-PT';
+        fala.rate = 0.95;
+        fala.onend = fala.onerror = acabar;
+        speechSynthesis.speak(fala);
+      }
+      const vigia = setInterval(() => { if (!vivo()) { clearInterval(vigia); acabar(); } }, 200);
+    });
+  }
+
+  async function dizerElemento(elemento, vivo) {
+    if (elemento.tagName === 'Play') await tocarAudio(elemento.getAttribute('url'), vivo);
+    else if (elemento.tagName === 'Say') await lerTexto(elemento.textContent, vivo);
+  }
+
+  // Executa o XML que o servidor devolveu, como a Africa's Talking faria
+  async function executar(xml, idioma) {
+    const minha = ++estado.execucao;
+    const vivo = () => estado.execucao === minha && estado.modo === 'chamada';
+    estado.idioma = idioma;
+
+    const documento = new DOMParser().parseFromString(xml, 'application/xml');
+    const elementos = [...(documento.documentElement ? documento.documentElement.children : [])];
+
+    for (const elemento of elementos) {
+      if (!vivo()) return;
+
+      if (elemento.tagName !== 'GetDigits') { await dizerElemento(elemento, vivo); continue; }
+
+      // <GetDigits>: toca o que tem la dentro e espera por teclas
+      const terminaCom = elemento.getAttribute('finishOnKey');
+      const maximo = Number(elemento.getAttribute('numDigits')) || (terminaCom ? 99 : 1);
+      const esperaSeg = Number(elemento.getAttribute('timeout')) || 8;
+      let digitos = '';
+      let completo = false;
+      let acordar = () => {};
+
+      estado.teclas = (tecla) => {
+        pararSom();
+        if (estado.interromper) estado.interromper();
+        if (terminaCom && tecla === terminaCom) completo = true;
+        else { digitos += tecla; if (digitos.length >= maximo) completo = true; }
+        acordar();
+      };
+      estado.apagarTecla = () => { digitos = digitos.slice(0, -1); };
+
+      for (const filho of [...elemento.children]) {
+        if (!vivo() || digitos || completo) break;
+        await dizerElemento(filho, vivo);
+      }
+
+      const limite = Date.now() + esperaSeg * 1000;
+      while (vivo() && !completo && Date.now() < limite) {
+        await new Promise((r) => { acordar = r; setTimeout(r, 500); });
+      }
+      estado.teclas = null;
+      estado.apagarTecla = null;
+      if (!vivo()) return;
+
+      if (digitos) {
+        const consulta = new URL(elemento.getAttribute('callbackUrl'), location.href).search;
+        const resposta = await enviar('/voz/tecla' + consulta, { sessionId: estado.chamada.sessao, isActive: 1, dtmfDigits: digitos });
+        if (vivo()) executar(resposta.texto, resposta.idioma);
+        return;
+      }
+      // Sem teclas: continua para o elemento seguinte, como numa chamada real
+    }
+
+    if (vivo()) desligar();
+  }
+
+  let relogioChamada = null; // faz andar o tempo da chamada no ecra
+
+  async function atender() {
+    pararToque();
+    estado.modo = 'chamada';
+    estado.chamada.inicio = Date.now();
+    estado.marcadoChamada = '';
+    desenharChamada();
+    clearInterval(relogioChamada);
+    relogioChamada = setInterval(desenharChamada, 1000);
+    const resposta = await enviar('/voz', { sessionId: estado.chamada.sessao, isActive: 1, direction: 'Outbound' });
+    executar(resposta.texto, resposta.idioma);
+  }
+
+  async function desligar() {
+    pararToque();
+    pararSom();
+    const chamada = estado.chamada;
+    const emChamada = estado.modo === 'chamada';
+    clearInterval(relogioChamada);
+    estado.execucao++;
+    estado.teclas = null;
+    estado.apagarTecla = null;
+    estado.chamada = null;
+    sairParaRepouso();
+    if (chamada) {
+      const duracao = emChamada ? Math.max(1, Math.round((Date.now() - chamada.inicio) / 1000)) : 0;
+      await enviar('/voz', { sessionId: chamada.sessao, isActive: 0, durationInSeconds: duracao }).catch(() => {});
+    }
+  }
+
+  // ---------------------------------------------------------------- Teclado
+  function carregar(tecla) {
+    if (estado.modo === 'chamada') {
+      // A tecla aparece no ecra e ouve-se, como numa chamada verdadeira
+      estado.marcadoChamada += tecla;
+      apitar(tecla === '*' || tecla === '#' ? 1209 : 1336, 0.12);
+      if (estado.teclas) estado.teclas(tecla);
+      return desenharChamada();
+    }
+    if (estado.modo === 'ussd') { $('escrita').value += tecla; $('teclaDir').textContent = 'Apagar'; return; }
+    if (estado.modo !== 'repouso' && estado.modo !== 'marcar') return;
+    estado.marcado += tecla;
+    estado.modo = 'marcar';
+    desenhar();
+  }
+
+  // Botao verde e OK
+  function ligar() {
+    if (estado.modo === 'a-tocar') return atender();
+    // Em repouso, a tecla verde abre logo o menu do tipo deste telefone (admin ou membro)
+    if (estado.modo === 'repouso') { estado.saudacao = null; return abrirUssd(codigoDoTelefone()); }
+    if (estado.modo === 'ussd') return responderUssd();
+    if (estado.modo === 'ussd-fim') return sairParaRepouso();
+    if (estado.modo === 'sms') return mensagemSeguinte();
+    if (estado.modo === 'marcar') {
+      if (/^\*.+#$/.test(estado.marcado)) { const codigo = estado.marcado; estado.marcado = ''; return abrirUssd(codigo); }
+      sairParaRepouso();
+    }
+  }
+
+  function marcarCodigo() {
+    estado.ussd = null; estado.marcado = codigoDoTelefone(); estado.modo = 'marcar'; desenhar();
+  }
+  function apagar() {
+    if (estado.modo === 'chamada') {
+      // Tira a ultima tecla do ecra e, se ainda nao foi enviada, tambem da resposta
+      if (!estado.marcadoChamada) return;
+      estado.marcadoChamada = estado.marcadoChamada.slice(0, -1);
+      if (estado.apagarTecla) estado.apagarTecla();
+      return desenharChamada();
+    }
+    if (estado.modo === 'marcar') { estado.marcado = estado.marcado.slice(0, -1); if (!estado.marcado) estado.modo = 'repouso'; }
+    else if (estado.modo === 'ussd') $('escrita').value = $('escrita').value.slice(0, -1);
+    desenhar();
+  }
+
+  const TECLAS = [['1', ''], ['2', 'ABC'], ['3', 'DEF'], ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'], ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'], ['*', ''], ['0', '+'], ['#', '']];
+  for (const [tecla, letras] of TECLAS) {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.innerHTML = `${tecla}<small>${letras}</small>`;
+    botao.setAttribute('aria-label', `Tecla ${tecla}`);
+    botao.addEventListener('click', () => carregar(tecla));
+    $('teclado').append(botao);
+  }
+
+  $('btnLigar').addEventListener('click', ligar);
+  $('btnOk').addEventListener('click', ligar);
+  $('btnDesligar').addEventListener('click', desligar);
+  // As teclas de funcao fazem o que esta escrito por cima delas, no fundo do ecra
+  $('btnFuncaoEsq').addEventListener('click', () => $('teclaEsq').click());
+  $('btnFuncaoDir').addEventListener('click', () => $('teclaDir').click());
+  $('btnApagar').addEventListener('click', apagar);
+  // As setas sobem e descem o que nao cabe no ecra (listas, SMS compridos)
+  $('btnCima').addEventListener('click', () => $('conteudo').scrollBy({ top: -70, behavior: 'smooth' }));
+  $('btnBaixo').addEventListener('click', () => $('conteudo').scrollBy({ top: 70, behavior: 'smooth' }));
+  $('teclaEsq').addEventListener('click', () => (estado.modo === 'repouso' ? abrirMensagens(estado.caixa) : ligar()));
+  $('teclaDir').addEventListener('click', () => {
+    if (estado.modo === 'escolher') { $('numero').value = ''; return $('dialogo').showModal(); }
+    if (estado.modo === 'repouso') return;
+    if (estado.modo === 'marcar' || (estado.modo === 'ussd' && $('escrita').value)) apagar();
+    else desligar();
+  });
+  // Tocar numa opcao do menu responde com esse numero
+  $('conteudo').addEventListener('click', (evento) => {
+    const opcao = evento.target.closest('.opcao');
+    if (opcao && estado.modo === 'escolher') return escolherTelefone(estado.pessoas[opcao.dataset.pessoa]);
+    if (!opcao || estado.modo !== 'ussd') return;
+    $('escrita').value = opcao.dataset.tecla;
+    responderUssd();
+  });
+  $('formEscrever').addEventListener('submit', (evento) => { evento.preventDefault(); responderUssd(); });
+  // Escrever muda a tecla da direita (Cancelar <-> Apagar); Esc dentro da caixa desliga
+  $('escrita').addEventListener('input', () => { $('teclaDir').textContent = $('escrita').value ? 'Apagar' : 'Cancelar'; });
+  $('escrita').addEventListener('keydown', (evento) => { if (evento.key === 'Escape') desligar(); });
+
+  // Teclado do computador: numeros, * e # marcam; Enter liga; Esc desliga; Backspace apaga
+  document.addEventListener('keydown', (evento) => {
+    if (evento.target.tagName === 'INPUT' || evento.target.tagName === 'SELECT' || $('dialogo').open) return;
+    if (/^[0-9*#]$/.test(evento.key)) carregar(evento.key);
+    else if (evento.key === 'Enter') ligar();
+    else if (evento.key === 'Escape') desligar();
+    else if (evento.key === 'Backspace') apagar();
+    else if (evento.key === 'ArrowUp') $('btnCima').click();
+    else if (evento.key === 'ArrowDown') $('btnBaixo').click();
+  });
+
+  // ------------------------------------------------- Quem sou, SMS e chamadas
+  // O telefone passa a ser desta pessoa. O tipo (admin ou membro) ja diz que menu vai usar.
+  function escolherTelefone(pessoa) {
+    if (!pessoa || !pessoa.telefone) return;
+    estado.telefone = pessoa.telefone.trim();
+    estado.membro = Boolean(pessoa.admin);
+    estado.caixa = [];
+    estado.smsVisto = null;
+    estado.vistas.clear();
+    estado.modo = 'repouso';
+    const papel = pessoa.admin === true ? 'Admin · regista pessoas' : pessoa.admin === false ? 'Membro' : '';
+    const saudacao = estado.saudacao = { nome: pessoa.nome || 'Número novo', papel };
+    desenhar();
+    setTimeout(() => {
+      if (estado.saudacao !== saudacao) return;
+      estado.saudacao = null;
+      if (estado.modo === 'repouso') desenhar();
+    }, 1800);
+    actualizar();
+  }
+
+  // "Desligar" o telefone: termina o que estiver a acontecer e volta a pedir o contacto
+  function voltarAEscolher() {
+    estado.telefone = '';
+    estado.saudacao = null;
+    estado.membro = false;
+    desligar();
+    carregarPessoas().then(() => { if (estado.modo === 'escolher') desenhar(); }).catch(() => { $('rede').textContent = 'Sem rede'; });
+  }
+
+  // Os contactos vem da base de dados: admins (tabela membros) e membros (tabela contactos)
+  async function carregarPessoas() {
+    const dados = await (await fetch(API + '/pessoas')).json();
+    estado.codigoUssd = dados.codigoUssd;
+    estado.codigoMembros = dados.codigoMembros;
+    estado.pessoas = [
+      ...dados.membros.map((pessoa) => ({ ...pessoa, admin: true })),
+      ...dados.contactos.map((pessoa) => ({ ...pessoa, admin: false })),
+    ];
+    $('rede').textContent = 'Vodacom MZ';
+  }
+
+  async function actualizar() {
+    if (!estado.telefone) return;
+    let dados;
+    try { dados = await (await fetch(`${API}/estado?telefone=${encodeURIComponent(estado.telefone)}`)).json(); }
+    catch (erro) { $('rede').textContent = 'Sem rede'; return; }
+    $('rede').textContent = 'Vodacom MZ';
+    if (estado.membro !== Boolean(dados.membro)) { estado.membro = Boolean(dados.membro); if (estado.modo === 'repouso') desenhar(); }
+
+    // Depois de um END, a mensagem final fica uns segundos no ecra antes de chegar outra coisa
+    const livre = () => estado.modo === 'repouso' || estado.modo === 'marcar' || estado.modo === 'sms'
+      || (estado.modo === 'ussd-fim' && Date.now() - estado.fimEm > 2500);
+
+    // SMS: os que chegaram desde a ultima vez abrem-se sozinhos no ecra
+    const haviaMensagens = estado.caixa.length > 0;
+    estado.caixa = dados.sms;
+    const maisRecente = dados.sms.length ? dados.sms[0].id : 0;
+    if (estado.smsVisto === null) estado.smsVisto = maisRecente;
+    const novas = dados.sms.filter((mensagem) => mensagem.id > estado.smsVisto);
+    if (novas.length && livre() && !dados.chamada) {
+      estado.smsVisto = maisRecente;
+      apitar(1320, 0.12); setTimeout(() => apitar(1760, 0.18), 160);
+      abrirMensagens(novas);
+    } else if (estado.modo === 'repouso' && haviaMensagens !== estado.caixa.length > 0) desenhar();
+
+    if (dados.chamada && !estado.vistas.has(dados.chamada.sessao) && livre()) {
+      estado.vistas.add(dados.chamada.sessao);
+      estado.chamada = { sessao: dados.chamada.sessao, inicio: 0 };
+      estado.ussd = null; estado.marcado = ''; estado.leitura = null;
+      estado.modo = 'a-tocar';
+      comecarToque();
+      desenhar();
+    }
+  }
+
+  $('btnTrocar').addEventListener('click', voltarAEscolher);
+  // "Outro": um numero que ainda nao esta na base de dados (o servidor diz depois se e admin)
+  $('formNumero').addEventListener('submit', () => {
+    const numero = $('numero').value.trim();
+    const conhecida = (estado.pessoas || []).find((pessoa) => pessoa.telefone === numero);
+    if (numero && estado.modo === 'escolher') escolherTelefone(conhecida || { telefone: numero });
+  });
+
+  const acertarHora = () => { $('hora').textContent = horaCurta(); if ($('relogio')) $('relogio').textContent = horaCurta(); };
+  acertarHora();
+  setInterval(acertarHora, 1000);
+  setInterval(actualizar, 2000);
+  addEventListener('resize', ajustar);
+  desenhar();
+  ajustar();
+  carregarPessoas().then(() => { if (estado.modo === 'escolher') desenhar(); }).catch(() => { $('rede').textContent = 'Sem rede'; });
+})();
+</script>
+</body>
+</html>

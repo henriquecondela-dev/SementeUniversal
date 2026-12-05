@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 185 1014 885" role="img" aria-label="Semente Universal">
+  <defs>
+    <linearGradient id="ouro" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd000"/>
+      <stop offset="1" stop-color="#d99800"/>
+    </linearGradient>
+    <linearGradient id="folha" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#1f8f1c"/>
+      <stop offset="1" stop-color="#74bd08"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Arco -->
+  <path d="M338 748A350 350 0 1 1 912 748A335 335 0 1 0 338 748Z" fill="#0e6b2b"/>
+
+  <!-- Cruz -->
+  <path d="M598 310h64v113h130v64H662v173l-35 34-29-34V487H468v-64h130z" fill="url(#ouro)"/>
+
+  <!-- Folhas e caule -->
+  <path d="M618 792C604 700 530 632 425 622c2 96 62 172 160 168 12 0 24-2 33 2z" fill="url(#folha)"/>
+  <path d="M636 790C650 676 742 590 855 572c-12 120-84 204-186 214-12 2-24 2-33 4z" fill="url(#folha)"/>
+  <path d="M606 772C588 734 554 704 508 684c38 28 68 58 84 92zM648 768c22-48 62-88 118-120-48 36-84 76-104 122z" fill="#fff"/>
+  <path d="M627 962c-8-70-12-130-6-196h12c6 66 2 126-6 196z" fill="#1f8f1c"/>
+
+  <!-- Livro aberto -->
+  <path d="M135 1015L290 768c130-8 250 32 337 112 87-80 207-120 337-112l155 247c-179-55-359-40-454 40h-76c-95-80-275-95-454-40z" fill="#0e6b2b"/>
+  <path d="M228 943l88-143c114 0 224 40 294 105l17 85C520 925 370 915 228 943zM1026 943l-88-143c-114 0-224 40-294 105l-17 85c107-65 257-75 399-47z" fill="#fff"/>
+  <path d="M262 908c118-58 258-38 365 77-107-80-237-100-365-77zM992 908c-118-58-258-38-365 77 107-80 237-100 365-77z" fill="url(#ouro)"/>
+</svg>
