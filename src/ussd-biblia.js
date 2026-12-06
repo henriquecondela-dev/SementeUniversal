@@ -8,6 +8,19 @@ const { enviarTexto } = require('./sms');
 const { ligarPara } = require('./voz');
 const leitura = require('./leitura');
 
+const { NOMES_IDIOMA } = require('./textos');
+
+// A Biblia so aparece no idioma da pessoa. Quando falta (tudo, ou so aquele livro), o ecra diz porque
+// e, se houver, que livros ja existem. Devolve o ecra de aviso, ou null se pode ler.
+async function avisoDeFalta(ctx, codigoDoLivro) {
+  const falta = await biblia.oQueFalta(ctx.idioma, codigoDoLivro);
+  if (!falta) return null;
+  const lingua = NOMES_IDIOMA[ctx.idioma] || ctx.idioma;
+  if (falta === 'tudo') return con(tx(ctx, 'biblia_indisponivel', { lingua }));
+  const livros = biblia.paraEcra(await biblia.nomesDisponiveis(ctx.idioma), 'pt');
+  return con(tx(ctx, 'biblia_livro_indisponivel', { lingua, livros }).slice(0, LIMITE_ECRA - 4));
+}
+
 const ORCAMENTO_LISTA = 150; // caracteres para a lista de livros num ecra
 const TAMANHO_SMS_BIBLIA = 440; // cerca de 3 SMS seguidos
 
@@ -19,7 +32,9 @@ function orcamentoDeTexto(rodape) {
 // Lista numerada de livros a partir de "inicio", ate encher o ecra
 function paginaDeLivros(ctx) {
   const { testamento, inicio } = ctx.sessao.dados;
-  const livros = livrosDoTestamento(testamento);
+  // So entram na lista os livros que existem no idioma da pessoa
+  const existem = ctx.sessao.dados.existem;
+  const livros = livrosDoTestamento(testamento).filter((livro) => !existem || existem.includes(livro.codigo));
   const linhas = [];
   let tamanho = 0;
 
@@ -60,8 +75,12 @@ async function abrirLivro(ctx, livro) {
 
 registarEcras({
   biblia: {
-    mostrar: (ctx) => con(tx(ctx, 'biblia_menu')),
+    // Sem Biblia no idioma da pessoa (ndau): o ecra explica porque, em vez de mostrar outra lingua
+    mostrar: async (ctx) => (await avisoDeFalta(ctx)) || con(tx(ctx, 'biblia_menu')),
     tratar: async (ctx, entrada) => {
+      if (entrada === '0') return ir(ctx, 'menu');
+      if (await biblia.oQueFalta(ctx.idioma)) return opcaoInvalida(ctx);
+      ctx.sessao.dados.existem = [...(await biblia.livrosDisponiveis(ctx.idioma))];
       if (entrada === '1') return ir(ctx, 'b_procurar');
       if (entrada === '2') {
         const pos = await biblia.obterPosicao(ctx.contacto.id);
@@ -89,8 +108,10 @@ registarEcras({
 
   // Caminho por menus: testamento -> livro -> capitulo
   b_livros: {
-    mostrar: (ctx) => {
+    mostrar: async (ctx) => {
       const { linhas, haMais } = paginaDeLivros(ctx);
+      // Nenhum livro deste testamento no idioma da pessoa (ex.: Antigo Testamento em sena)
+      if (linhas.length === 0) return avisoDeFalta(ctx, livrosDoTestamento(ctx.sessao.dados.testamento)[0].codigo);
       if (haMais) linhas.push(tx(ctx, 'mais'));
       linhas.push(tx(ctx, 'voltar'));
       return con(linhas.join('\n'));
@@ -122,6 +143,12 @@ registarEcras({
   // Ecra de leitura: o maximo de versiculos que couber, com o rodape fixo
   ler: {
     mostrar: async (ctx) => {
+      const aviso = await avisoDeFalta(ctx, ctx.sessao.dados.pos.livro);
+      if (aviso) {
+        ctx.sessao.dados.proxima = null;
+        ctx.sessao.dados.actual = null;
+        return aviso;
+      }
       const rodape = tx(ctx, 'biblia_rodape');
       const pagina = await biblia.paginaLeitura(ctx.idioma, ctx.sessao.dados.pos, orcamentoDeTexto(rodape));
       if (!pagina) {
@@ -182,7 +209,7 @@ registarEcras({
   versiculo: {
     mostrar: async (ctx) => {
       const versiculo = await biblia.versiculoDoDia(ctx.idioma);
-      if (!versiculo) return con(tx(ctx, 'biblia_sem_texto'));
+      if (!versiculo) return (await avisoDeFalta(ctx)) || con(tx(ctx, 'biblia_sem_texto'));
 
       const rodape = tx(ctx, 'versiculo_rodape');
       let texto = `${versiculo.ref} ${biblia.paraEcra(versiculo.texto, versiculo.lingua)}`;

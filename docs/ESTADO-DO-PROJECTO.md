@@ -1,6 +1,6 @@
 # Semente Universal: estado do projecto
 
-Situação em 5 de Dezembro de 2026, véspera da sessão final do #Hack-Beira. Este documento diz o que está feito, o que só funciona em demonstração, o que não funciona e o que falta. Para instalar e correr, ver o [README](../README.md).
+Situação em 6 de Dezembro de 2026, dia da sessão final do #Hack-Beira. Este documento diz o que está feito, o que só funciona em demonstração, o que não funciona e o que falta. Para instalar e correr, ver o [README](../README.md).
 
 ## Resumo
 
@@ -9,7 +9,7 @@ A Semente Universal leva a Palavra a telefones de teclas, sem internet: a igreja
 - **Funciona de ponta a ponta em modo de demonstração:** telefone simulado no navegador, painel da igreja e base de dados verdadeira (TiDB Cloud).
 - **SMS verdadeiros:** saem por um telemóvel Android usado como portão, só para os números autorizados no `.env`.
 - **Chamadas verdadeiras e USSD na rede móvel:** o código está escrito para a Africa's Talking, mas não foi experimentado na rede real.
-- **Inteligência artificial e voz natural:** estão desligadas porque as chaves não estão no `.env`.
+- **Inteligência artificial e voz natural:** funcionam com as chaves do Claude e do ElevenLabs no `.env`. As vozes das frases fixas já estão geradas em português, inglês, sena e ndau.
 
 ## Como correr
 
@@ -93,17 +93,21 @@ Códigos: `*198#` membros, `*199#` admins (registam pessoas), `*0#` pedir uma ch
 | Chamadas | Simuladas (`MODO_VOZ=simulado`) | Conta e número de voz na Africa's Talking, endereço público e `MODO_VOZ=real` |
 | USSD | Simulado | Canal USSD na Africa's Talking com endereço público |
 | SMS | Verdadeiros só para os números autorizados | Alargar a lista, ou usar a Africa's Talking |
-| Gerar resumo, reflexões e perguntas | Desligado | `ANTHROPIC_CHAVE` no `.env` |
-| Voz natural nas chamadas | Desligada; o texto é lido por voz sintética | `ELEVENLABS_CHAVE` e `ELEVENLABS_VOZ_ID` no `.env` |
+| Gerar e traduzir resumos, reflexões e perguntas | Funciona com a chave | `ANTHROPIC_CHAVE` no `.env` |
+| Voz natural nas chamadas | Funciona com a chave; sem ela o texto é lido por voz sintética | `ELEVENLABS_CHAVE` e `ELEVENLABS_VOZ_ID` no `.env` |
 | Agente de voz (botão "Ligar" num membro) | Desligado | Agente e número configurados no ElevenLabs |
 | Holyrics (enviar o que está no ecrã da igreja) | Existe; não foi experimentado nesta fase | Um Holyrics com o API Server ligado |
 
 ## O que não funciona ou tem limites
 
-- **Gerar o resumo a partir das notas** devolve erro enquanto não houver chave; o painel esconde o botão e o resumo escreve-se à mão.
+- **Gerar o resumo a partir das notas** precisa da chave do Claude; sem ela o painel esconde o botão e o resumo escreve-se à mão.
+- **Sena e ndau na voz:** o ElevenLabs não tem estas línguas. Usa-se o modelo `eleven_v3` com o código de uma língua próxima (chichewa, `ny`); a pronúncia não foi confirmada por falantes.
 - **Bíblia em sena:** só Marcos, Lucas e 1, 2 e 3 João, que é o que existe com licença livre. **Em ndau não há texto**; é preciso autorização da Sociedade Bíblica.
-- Quando falta o texto no idioma da pessoa, sai em português, sem aviso no ecrã.
-- **Menus em sena e ndau** são rascunhos por rever por um falante nativo.
+- A Bíblia só é mostrada e lida no idioma da pessoa. Quando falta, o ecrã e a chamada dizem porquê e que livros existem; quem escolhe ndau numa chamada ouve logo esse aviso.
+- Na chamada, a escolha de idioma é dita em cada língua, e em sena o livro, o capítulo e o versículo são anunciados em sena, com os números por extenso (rascunho por rever).
+- O desafio bíblico só sai no idioma da pessoa. As perguntas em sena e ndau são traduções em rascunho, visíveis com `MOSTRAR_RASCUNHOS=true`.
+- Ainda em português: o resumo da pregação sem tradução aprovada, os nomes das conquistas em sena e ndau e a referência dita no fim de uma resposta do desafio.
+- **Menus, frases das chamadas e perguntas em sena e ndau** são rascunhos escritos pelo Claude, por rever por um falante nativo.
 - O incentivo à leitura, a pergunta sobre os resumos no registo e a opção dos resumos na conta só existem em português e inglês.
 - Um capítulo recebido por SMS não conta pontos; só conta lido no USSD ou ouvido na chamada.
 - O ranking por igreja fica vazio para pessoas registadas por admins sem igreja atribuída.
@@ -115,7 +119,7 @@ Códigos: `*198#` membros, `*199#` admins (registam pessoas), `*0#` pedir uma ch
 ## O que falta fazer
 
 1. Experimentar chamadas, USSD e SMS na rede real, com a Africa's Talking.
-2. Pôr as chaves do Claude e do ElevenLabs e experimentar os textos gerados e a voz natural.
+2. Ouvir as vozes geradas em sena e ndau com falantes nativos; as chaves usadas na sessão final eram temporárias e têm de ser trocadas.
 3. Revisão dos menus em sena e ndau por falantes nativos.
 4. Revisão pastoral dos textos das descobertas (só o de Daniel 3 veio da equipa; os outros foram escritos durante o desenvolvimento).
 5. Pedir autorização para a Bíblia em ndau e para o resto da Bíblia em sena.
@@ -132,11 +136,12 @@ Códigos: `*198#` membros, `*199#` admins (registam pessoas), `*0#` pedir uma ch
 - Incentivo à leitura pelo USSD e pela chamada: pontos, perguntas, conquistas, sem pontuar duas vezes.
 - No painel aberto no navegador: entrada, início, página Pregações (criar, aprovar e apagar um resumo), página Leitura bíblica, modo escuro.
 - **Não verificado pelos botões do painel:** carregar gravação e "Ligar a todos" (foram verificados pelo servidor).
-- **Nunca verificado:** rede móvel real, textos gerados e voz natural.
+- Com as chaves: gerar e traduzir um resumo, traduzir as perguntas do desafio, gerar as vozes fixas nas quatro línguas e uma chamada simulada em ndau, sena e inglês (verificado pelos ficheiros que a chamada toca).
+- **Nunca verificado:** rede móvel real e a pronúncia das vozes em sena e ndau (ninguém as ouviu).
 
 ## Segurança e dados
 
 - O `.env` não vai para o repositório nem para o pacote; tem as chaves, a senha da base de dados e o acesso ao telemóvel-portão.
 - O ficheiro `.sql` tem nomes e números de telefone verdadeiros de quem foi registado nos ensaios. Não o publicar.
 - A logo em `public/admin/logo.svg` é um redesenho em vector da logo da equipa; trocar pelo ficheiro original quando existir.
-- A fotografia do ecrã de entrada foi gerada por inteligência artificial.
+- O ecrã de entrada do painel usa a logo em marca de água; a fotografia gerada por inteligência artificial (`public/admin/fundo-entrada.jpg`) já não é usada.

@@ -142,6 +142,7 @@ CREATE TABLE IF NOT EXISTS conteudos (
   guiao TEXT NULL,                            -- texto para ser lido em voz alta
   estado ENUM('rascunho', 'aprovado') NOT NULL DEFAULT 'rascunho',
   igreja_id INT NULL,                         -- igreja que escreveu o resumo; NULL = da equipa
+  origem_id INT NULL,                         -- traducao: id do resumo de onde veio
   criado_em DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

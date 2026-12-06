@@ -34,8 +34,8 @@ async function fixos(idioma = 'pt') {
     console.log(`Os textos em ${idioma} ainda estao em rascunho (src/textos.js). Usa "gravacao" com um falante nativo.`);
     return;
   }
-  // A escolha de idioma e uma so gravacao, igual para todos
-  if (idioma === 'pt') await gerar('fixo-idioma', 'pt', VOZ_ESCOLHER_IDIOMA, 'fixo');
+  // A escolha de idioma: cada lingua diz a sua frase
+  await gerar('fixo-escolher-idioma', idioma, VOZ_ESCOLHER_IDIOMA[idioma], 'fixo');
 
   for (const chaveDoTexto of FRASES_FIXAS) {
     if (textos[idioma][chaveDoTexto] === undefined) continue;

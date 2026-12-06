@@ -52,6 +52,8 @@ const textos = {
     biblia_rodape: '1.Seguinte 2.SMS 3.Ouvir 0.Voltar',
     biblia_fim: 'Fim da Biblia.\n0. Voltar',
     biblia_sem_texto: 'A Biblia ainda nao foi carregada.\n0. Voltar',
+    biblia_indisponivel: 'A Biblia ainda nao existe em {lingua} neste servico: falta a autorizacao de quem a traduziu. Os menus e as mensagens funcionam.\n0. Voltar',
+    biblia_livro_indisponivel: 'Este livro ainda nao existe em {lingua}: falta a autorizacao dos tradutores.\nJa existem: {livros}.\n0. Voltar',
     biblia_sms_enviado: 'Enviado por SMS: {ref}\n1.Seguinte 3.Ouvir 0.Voltar',
     // Incentivo a leitura: pontos por capitulo, perguntas, conquistas e ranking
     cap_concluido: 'Concluiste {ref}! +{ganho} pontos.\nTens {pontos} pontos.{conquista}\n1. Responder a perguntas\n2. Continuar a leitura\n0. Menu da Biblia',
@@ -124,6 +126,8 @@ const textos = {
     voz_pontos: 'Tem {pontos} pontos, de {capitulos} capítulos lidos. Está em {lugar}º lugar na classificação geral.',
     voz_pontos_zero: 'Ainda não tem pontos. Cada capítulo lido até ao fim vale 0,2 pontos.',
     voz_biblia_sem_texto: 'Não encontrámos essa passagem.',
+    voz_biblia_indisponivel: 'A Bíblia ainda não existe em {lingua} neste serviço, porque falta a autorização de quem a traduziu.',
+    voz_livro_indisponivel: 'Este livro ainda não existe em {lingua}, porque falta a autorização dos tradutores. Já existem: {livros}.',
     voz_capitulo_de: '{livro}, capítulo {cap}.',
     voz_capitulo_versiculo: '{livro}, capítulo {cap}, versículo {vers}.',
     voz_versiculo_hoje: 'Versículo de hoje.',
@@ -172,6 +176,8 @@ const textos = {
     biblia_rodape: '1.Next 2.SMS 3.Listen 0.Back',
     biblia_fim: 'End of the Bible.\n0. Back',
     biblia_sem_texto: 'The Bible has not been loaded yet.\n0. Back',
+    biblia_indisponivel: 'The Bible is not yet available in {lingua} here: the translators have not given permission yet. Menus and messages work.\n0. Back',
+    biblia_livro_indisponivel: 'This book is not yet available in {lingua}: permission from the translators is missing.\nAvailable: {livros}.\n0. Back',
     biblia_sms_enviado: 'Sent by SMS: {ref}\n1.Next 3.Listen 0.Back',
     cap_concluido: 'You finished {ref}! +{ganho} points.\nYou have {pontos} points.{conquista}\n1. Answer questions\n2. Continue reading\n0. Bible menu',
     cap_nova_conquista: '\nNew achievement: {nome}!',
@@ -238,6 +244,8 @@ const textos = {
     voz_pontos: 'You have {pontos} points, from {capitulos} chapters read. You are in place {lugar} in the overall ranking.',
     voz_pontos_zero: 'You have no points yet. Each chapter read to the end is worth 0.2 points.',
     voz_biblia_sem_texto: 'We could not find that passage.',
+    voz_biblia_indisponivel: 'The Bible is not yet available in {lingua} on this service, because the translators have not given permission yet.',
+    voz_livro_indisponivel: 'This book is not yet available in {lingua}, because permission from the translators is missing. Available now: {livros}.',
     voz_capitulo_de: '{livro}, chapter {cap}.',
     voz_capitulo_versiculo: '{livro}, chapter {cap}, verse {vers}.',
     voz_versiculo_hoje: 'Verse of the day.',
@@ -298,6 +306,40 @@ const textos = {
 
     sms_boas_vindas:
       'Moni {nome}, takutambirani mu Semente Universal. Munatambira Mafala a Mulungu pa foni yanu. Toera kubuluka, lembani {codigo} mbamusankhula 7.',
+    // Menu falado das chamadas: rascunho traduzido pelo Claude, POR REVER por um falante nativo
+    voz_boas_vindas: 'Semente Universal. Mafala a Mulungu pafupi na imwe.',
+    voz_menu: 'Kanikizani 1 kuti mubve mphangwa za sumana. Kanikizani 2 kuti mubve vesi ya lero. Kanikizani 3 kuti mubve Bibliya. Kanikizani 4 kuti mupite ku mbvundzo za Bibliya. Kanikizani 5 kuti mulekese kuchemerwa.',
+    voz_repetir: 'Kuti mubve pontho, kanikizani 1. Kuti mubwerere ku menu, kanikizani 0.',
+    voz_tecla_errada: 'Nkhabe kubvesesa pidasankhula imwe tayu. Yesani pontho.',
+    voz_sem_conteudo: 'Nkhabe mphangwa ipswa tayu. Chemerani pontho pambuyo.',
+    voz_parar_chamadas: 'Pyamala. Nkhabe kuchemerwa pontho tayu. Mphangwa zakulembwa zinapitiriza kubwera. Kuti mutambire pontho, phatisani basa menu ya Minha conta.',
+    voz_despedida: 'Tatenda thangwi ya kubvesera. Mulungu akudalitseni.',
+    voz_biblia_menu: 'Kanikizani 1 kuti mupitirize kuwerenga pomwe mudamalira. Kanikizani 2 kuti mubve mafala akudziwika. Kanikizani 3 kuti musankhule bukhu na kapitulu. Kanikizani 4 kuti mubve mapontu anu a kuwerenga.',
+    voz_conhecidas: 'Kanikizani 1 kuti mubve Salmo 23. Kanikizani 2 kuti mubve Juwau, kapitulu 3. Kanikizani 3 kuti mubve Mateyu, kapitulu 5. Kanikizani 4 kuti mubve tsamba yakutoma kwa Akorinto, kapitulu 13. Kanikizani 5 kuti mubve Genesi, kapitulu 1.',
+    voz_livro: 'Kanikizani nambala ya bukhu, kutomera 1 mpaka 66, buluka penepo kanikizani cardinal. Mwakulandanisa: 19 kuti mubve Masalmo, 40 kuti mubve Mateyu, 43 kuti mubve Juwau.',
+    voz_capitulo: 'Sapano kanikizani nambala ya kapitulu, buluka penepo kanikizani cardinal.',
+    voz_biblia_seguinte: 'Kanikizani 1 kuti mupitirize kuwerenga. Kanikizani 2 kuti mubve pontho. Kanikizani 0 kuti mubwerere ku menu.',
+    voz_cap_concluido: 'Kapitulu yamala. Mwatambira mapontu {ganho}. Sapano muna mapontu {pontos}.',
+    voz_cap_conquista: 'Mphoto ipswa: {nome}. {texto}',
+    voz_cap_pergunta: 'Mbvundzo ibodzi. Fala ipi mwa mafala aya idabveka mu kapitulu yomwe mwamala kubva? Kanikizani 1 kuti musankhule {a}. Kanikizani 2 kuti musankhule {b}. Kanikizani 3 kuti musankhule {c}.',
+    voz_cap_resposta: 'Ntawiro wacadidi ndi {resposta}.',
+    voz_pontos: 'Muna mapontu {pontos}, a makapitulu {capitulos} yomwe mudawerenga. Muli pa mbuto ya {lugar} pakati pa onsene.',
+    voz_pontos_zero: 'Nkhabe kukhala na mapontu tayu. Kapitulu iliyonse yakuwerengwa mpaka kumala isapasa mapontu 0,2.',
+    voz_biblia_sem_texto: 'Nkhabe kugumana mafala amwewa tayu.',
+    voz_capitulo_de: '{livro}, kapitulu {cap}.',
+    voz_capitulo_versiculo: '{livro}, kapitulu {cap}, vesi {vers}.',
+    voz_versiculo_hoje: 'Vesi ya lero.',
+    voz_quiz_pergunta: 'Mbvundzo. {pergunta} Kanikizani 1 kuti musankhule {a}. Kanikizani 2 kuti musankhule {b}. Kanikizani 3 kuti musankhule {c}.',
+    voz_quiz_certo: 'Ndi cadidi! Mwacita pyadidi.',
+    voz_quiz_errado: 'Si ineyo tayu.',
+    voz_quiz_resposta: 'Ntawiro wacadidi ndi {resposta}. Isagumanika mu {ref}.',
+    voz_quiz_seguinte: 'Kanikizani 1 kuti mubve mbvundzo inango. Kanikizani 0 kuti mubwerere ku menu.',
+    voz_quiz_fim: 'Mwatawira mibvundzo yonsene. Bwerani pontho mangwana kuti mugumane mibvundzo ipswa.',
+    // Menu falado das chamadas: avisos de quando a Biblia falta neste idioma (rascunho do Claude, POR REVER)
+    biblia_indisponivel: 'Bibliya mbidzati kugumanika mu {lingua} pa utumiki uno: wale adaithandauzira mbadzati kutawirisa. Mamenu na mameseji asaphata basa.\n0. Kubwerera',
+    biblia_livro_indisponivel: 'Bukhu ino mbidzati kugumanika mu {lingua}: athandauziri mbadzati kutawirisa.\nMabukhu anagumanika tsapano: {livros}.\n0. Kubwerera',
+    voz_biblia_indisponivel: 'Bibliya mbidzati kugumanika mu {lingua} pa utumiki uno, thangwi wale adaithandauzira mbadzati kutawirisa.',
+    voz_livro_indisponivel: 'Bukhu ino mbidzati kugumanika mu {lingua}, thangwi athandauziri mbadzati kutawirisa. Mabukhu anagumanika tsapano: {livros}.',
   },
 
   // ------------------------------------------- Ndau (RASCUNHO - por rever por falante nativo)
@@ -347,13 +389,53 @@ const textos = {
 
     sms_boas_vindas:
       'Mhoroi {nome}, mwaashirwa muSemente Universal. Munozoashira Izwi raMwari pafoni yenyu. Kuti mubude, nyorai {codigo} mwosana 7.',
+    // Menu falado das chamadas: rascunho traduzido pelo Claude, POR REVER por um falante nativo
+    voz_boas_vindas: 'Semente Universal. Izwi raMwari riri pedo nemwi.',
+    voz_menu: 'Dzvanyai 1 kuti muzwe shoko re vhiki ino. Dzvanyai 2 kuti muzwe vhesi ya nyamashi. Dzvanyai 3 kuti muzwe Bhaibheri. Dzvanyai 4 kuti mupinde mumuedzo we Bhaibheri. Dzvanyai 5 kuti murege kufonerwa.',
+    voz_repetir: 'Kuti muzwe zve, dzvanyai 1. Kuti mudzokere kumenu, dzvanyai 0.',
+    voz_tecla_errada: 'Hatina kuzwisisa zvamasarudza. Edzai zve.',
+    voz_sem_conteudo: 'Hakusati kwava neshoko ritsva. Fonai zve pashure.',
+    voz_parar_chamadas: 'Zvaitwa. Hamuci zofonerwi zve. Mameseji akanyorwa anoenderera mberi. Kuti mutange zve kufonerwa, shandisai menu ye Minha conta.',
+    voz_despedida: 'Ndatenda nekuzwa. Mwari ngaakuropafadzei.',
+    voz_biblia_menu: 'Dzvanyai 1 kuti muenderere kuverenga pamakamira. Dzvanyai 2 kuti muzwe ndima dzinozikanwa. Dzvanyai 3 kuti musarudze bhuku ne citsauko. Dzvanyai 4 kuti muzwe mapoinzi enyu ekuverenga.',
+    voz_conhecidas: 'Dzvanyai 1 kuti muzwe Pisarema 23. Dzvanyai 2 kuti muzwe Johane, citsauko 3. Dzvanyai 3 kuti muzwe Mateo, citsauko 5. Dzvanyai 4 kuti muzwe tsamba yekutanga kuvaKorinte, citsauko 13. Dzvanyai 5 kuti muzwe Genesi, citsauko 1.',
+    voz_livro: 'Dzvanyai nhamba ye bhuku, kubva pa 1 kusvika pa 66, mozodzvanya cardinal. Somuenzaniso: 19 ye Mapisarema, 40 ye Mateo, 43 ye Johane.',
+    voz_capitulo: 'Zvino dzvanyai nhamba ye citsauko, mozodzvanya cardinal.',
+    voz_biblia_seguinte: 'Dzvanyai 1 kuti muenderere kuverenga. Dzvanyai 2 kuti muzwe zve. Dzvanyai 0 kuti mudzokere kumenu.',
+    voz_cap_concluido: 'Citsauko capera. Mawana mapoinzi {ganho}. Zvino mune mapoinzi {pontos}.',
+    voz_cap_conquista: 'Cibudiriro citsva: {nome}. {texto}',
+    voz_cap_pergunta: 'Mubvunzo umwe. Nderipi izwi pane aya rinowanika mucitsauko camapedza kuzwa? Dzvanyai 1 pa {a}. Dzvanyai 2 pa {b}. Dzvanyai 3 pa {c}.',
+    voz_cap_resposta: 'Mupinduro wakarurama ndi {resposta}.',
+    voz_pontos: 'Mune mapoinzi {pontos}, ezvitsauko {capitulos} zvamakaverenga. Muri panzvimbo ya {lugar} pandandanda ya vese.',
+    voz_pontos_zero: 'Hamusati mava nemapoinzi. Citsauko cimwe nocimwe camunoverenga kusvika kumugumo cinopa mapoinzi 0,2.',
+    voz_biblia_sem_texto: 'Hatina kuwana ndima iyoyo.',
+    voz_capitulo_de: '{livro}, citsauko {cap}.',
+    voz_capitulo_versiculo: '{livro}, citsauko {cap}, vhesi {vers}.',
+    voz_versiculo_hoje: 'Vhesi ya nyamashi.',
+    voz_quiz_pergunta: 'Mubvunzo. {pergunta} Dzvanyai 1 pa {a}. Dzvanyai 2 pa {b}. Dzvanyai 3 pa {c}.',
+    voz_quiz_certo: 'Ndizvo! Makaita zvakanaka.',
+    voz_quiz_errado: 'Hazvisi izvo.',
+    voz_quiz_resposta: 'Mupinduro wakarurama ndi {resposta}. Unowanika mu {ref}.',
+    voz_quiz_seguinte: 'Dzvanyai 1 kuti muwane umwe mubvunzo. Dzvanyai 0 kuti mudzokere kumenu.',
+    voz_quiz_fim: 'Mapindura mibvunzo yese. Dzokai mangwana kuti muwane miedzo mitsva.',
+    // Menu falado das chamadas: avisos de quando a Biblia falta neste idioma (rascunho do Claude, POR REVER)
+    biblia_indisponivel: 'Bhaibheri harisati riripo ngo {lingua} pa servisi ino: hakusati kune mvumo ya avo vakarishandura. Mamenu no mashoko anoshanda.\n0. Dzokera',
+    biblia_livro_indisponivel: 'Bhuku iri harisati riripo ngo {lingua}: hakusati kune mvumo ya vashanduri.\nMabhuku ari kutowanika: {livros}.\n0. Dzokera',
+    voz_biblia_indisponivel: 'Bhaibheri harisati riripo ngo {lingua} pa servisi ino, ngokuti hakusati kune mvumo ya avo vakarishandura.',
+    voz_livro_indisponivel: 'Bhuku iri harisati riripo ngo {lingua}, ngokuti hakusati kune mvumo ya vashanduri. Mabhuku ari kutowanika: {livros}.',
   },
 };
 
 // Frases que sao iguais para todos, porque servem para ESCOLHER o idioma
 const ESCOLHER_IDIOMA = 'Semente Universal\n1. Portugues\n2. English\n3. Cisena\n4. Cindau';
-// Cada frase na sua lingua. As de sena e ndau sao para substituir por gravacao de um falante nativo.
-const VOZ_ESCOLHER_IDIOMA = 'Para português, marque 1. For English, press 2. Para sena, marque 3. Para ndau, marque 4.';
+// Cada frase e dita na sua propria lingua (e com a voz dessa lingua).
+// As de sena e ndau sao rascunhos: POR REVER por um falante nativo, ou substituir por gravacao.
+const VOZ_ESCOLHER_IDIOMA = {
+  pt: 'Para português, marque 1.',
+  en: 'For English, press 2.',
+  sena: 'Kwa Cisena, kanikizani 3.',
+  ndau: 'KuChindau, dzvanyai 4.',
+};
 
 function mostrarRascunhos() {
   return process.env.MOSTRAR_RASCUNHOS === 'true';

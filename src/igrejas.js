@@ -78,6 +78,8 @@ async function prepararTabela() {
   // Cada envio diz o que e: aviso da igreja (broadcast), resumo da pregacao ou Palavra do dia
   await consultar("ALTER TABLE sms_enviados MODIFY tipo ENUM('boas_vindas', 'broadcast', 'biblia', 'versiculo', 'resumo', 'palavra') NOT NULL");
   await juntarColuna('ALTER TABLE conteudos ADD COLUMN igreja_id INT NULL');
+  // Um resumo traduzido aponta para o resumo de onde veio
+  await juntarColuna('ALTER TABLE conteudos ADD COLUMN origem_id INT NULL');
 }
 
 function listar() {

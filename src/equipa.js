@@ -592,11 +592,60 @@ rotas.patch('/conteudos/:id', async (pedido, resposta) => {
   resposta.json({ ok: true, dados: {} });
 });
 
+// Traduz um resumo para os outros idiomas (ingles, sena e ndau). Cada traducao nasce em rascunho,
+// ligada ao resumo de onde veio, e so sai depois de alguem a ler e aprovar.
+rotas.post('/conteudos/:id/traduzir', async (pedido, resposta) => {
+  const original = await conteudoDe(pedido, pedido.params.id);
+  if (!original || original.tipo !== 'resumo' || original.origem_id) return resposta.status(404).json({ ok: false, erro: 'Resumo nao encontrado' });
+
+  const feitas = (await consultar('SELECT idioma FROM conteudos WHERE origem_id = ?', [original.id])).map((linha) => linha.idioma);
+  const emFalta = IDIOMAS.filter((idioma) => idioma !== original.idioma && !feitas.includes(idioma));
+  const criadas = [];
+  try {
+    for (const idioma of emFalta) {
+      const { sms, guiao } = await claude.traduzirResumo(original.sms, original.guiao, idioma);
+      await consultar("INSERT INTO conteudos (tipo, idioma, dia, sms, guiao, igreja_id, origem_id) VALUES ('resumo', ?, ?, ?, ?, ?, ?)", [
+        idioma, original.dia, sms || null, guiao || null, original.igreja_id, original.id,
+      ]);
+      criadas.push(idioma);
+    }
+  } catch (erro) {
+    return resposta.status(502).json({ ok: false, erro: `Nao foi possivel traduzir: ${erro.message}` });
+  }
+  resposta.status(201).json({ ok: true, dados: { criadas } });
+});
+
+// Envia o resumo por SMS: cada pessoa recebe-o no seu idioma se houver traducao aprovada; senao, o original.
+rotas.post('/conteudos/:id/enviar', async (pedido, resposta) => {
+  const original = await conteudoDe(pedido, pedido.params.id);
+  if (!original || original.tipo !== 'resumo') return resposta.status(404).json({ ok: false, erro: 'Resumo nao encontrado' });
+  if (original.estado !== 'aprovado' || !original.sms) return resposta.status(409).json({ ok: false, erro: 'Aprova o resumo (com o SMS escrito) antes de enviar' });
+
+  const traducoes = await consultar("SELECT idioma, sms FROM conteudos WHERE origem_id = ? AND estado = 'aprovado' AND sms IS NOT NULL AND sms <> ''", [original.id]);
+  const f = filtro(pedido);
+  const pessoas = await consultar(`SELECT c.id, c.idioma FROM contactos c WHERE c.estado = 'activo' AND c.aceita_resumos = 1${f.sql}`, f.valores);
+  const totais = { total: 0, enviados: 0, falhados: 0, idiomas: {} };
+  const grupos = [...traducoes.map((t) => ({ idioma: t.idioma, sms: t.sms, ids: pessoas.filter((p) => p.idioma === t.idioma).map((p) => p.id) }))];
+  const comTraducao = new Set(grupos.flatMap((grupo) => grupo.ids));
+  grupos.push({ idioma: original.idioma, sms: original.sms, ids: pessoas.filter((p) => !comTraducao.has(p.id)).map((p) => p.id) });
+
+  for (const grupo of grupos.filter((g) => g.ids.length)) {
+    const feito = await enviarBroadcast(grupo.sms, grupo.ids, pedido.ambito, 'resumo');
+    totais.total += feito.total; totais.enviados += feito.enviados; totais.falhados += feito.falhados;
+    totais.idiomas[grupo.idioma] = (totais.idiomas[grupo.idioma] || 0) + feito.enviados;
+  }
+  resposta.json({ ok: true, dados: totais });
+});
+
 rotas.delete('/conteudos/:id', async (pedido, resposta) => {
   const conteudo = await conteudoDe(pedido, pedido.params.id);
   if (!conteudo) return resposta.status(404).json({ ok: false, erro: 'Conteudo nao encontrado' });
   await agenda.cancelarDestino(`resumo:${conteudo.id}`);
   await consultar('DELETE FROM audios WHERE chave = ?', [`resumo-${conteudo.id}`]);
+  // As traducoes de um resumo saem com ele
+  const traducoes = await consultar('SELECT id FROM conteudos WHERE origem_id = ?', [conteudo.id]);
+  for (const traducao of traducoes) await consultar('DELETE FROM audios WHERE chave = ?', [`resumo-${traducao.id}`]);
+  await consultar('DELETE FROM conteudos WHERE origem_id = ?', [conteudo.id]);
   await consultar('DELETE FROM conteudos WHERE id = ?', [conteudo.id]);
   resposta.json({ ok: true, dados: {} });
 });

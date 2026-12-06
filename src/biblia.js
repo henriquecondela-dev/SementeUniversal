@@ -3,14 +3,8 @@
 const { consultar } = require('./bd');
 const { tirarAcentos, aspasSimples } = require('./sms');
 const { t } = require('./textos');
-const {
-  livroPorCodigo,
-  nomeDoLivro,
-  abreviatura,
-  interpretarReferencia,
-  capituloSeguinte,
-  montarPagina,
-} = require('./biblia-livros');
+const { livroPorCodigo, nomeDoLivro, nomeFalado, abreviatura, interpretarReferencia, capituloSeguinte, montarPagina, LIVROS } = require('./biblia-livros');
+const { numeroFalado } = require('./numeros');
 
 // Versiculos conhecidos e curtos para o "versiculo do dia" (um por dia, em roda)
 const VERSICULOS_DO_DIA = [
@@ -33,6 +27,35 @@ async function idiomaDoLivro(idioma, codigo) {
   }
   return temTexto.get(chave) ? idioma : 'pt';
 }
+
+// Os livros que existem num idioma (em portugues e ingles sao os 66; em sena so alguns; em ndau nenhum)
+const livrosPorIdioma = new Map();
+async function livrosDisponiveis(idioma) {
+  if (!livrosPorIdioma.has(idioma)) {
+    const linhas = await consultar('SELECT DISTINCT livro FROM biblia_versiculos WHERE idioma = ?', [idioma]);
+    const codigos = new Set(linhas.map((linha) => linha.livro));
+    if (codigos.size === 0) return codigos; // nada carregado: nao fica em memoria, pode ser carregado depois
+    livrosPorIdioma.set(idioma, codigos);
+  }
+  return livrosPorIdioma.get(idioma);
+}
+
+// A Biblia so e mostrada no idioma da pessoa. Diz o que falta: 'tudo' (nao ha Biblia nesse idioma),
+// 'livro' (esse livro ainda nao existe nesse idioma) ou null (pode ler).
+async function oQueFalta(idioma, codigoDoLivro) {
+  const livros = await livrosDisponiveis(idioma);
+  if (livros.size === 0) return 'tudo';
+  return codigoDoLivro && !livros.has(codigoDoLivro) ? 'livro' : null;
+}
+
+// Nomes dos livros que existem nesse idioma, pela ordem da Biblia: "Marcos, Lucas, 1 Joao..."
+async function nomesDisponiveis(idioma) {
+  const livros = await livrosDisponiveis(idioma);
+  return LIVROS.filter((livro) => livros.has(livro.codigo)).map((livro) => nomeDoLivro(livro, idioma)).join(', ');
+}
+
+// Versiculos para o dia quando o do calendario cai num livro que nao existe no idioma da pessoa
+const VERSICULOS_ALTERNATIVOS = ['Lucas 6 31', 'Marcos 11 24', '1 Joao 4 19', 'Lucas 1 37', 'Marcos 9 23', '1 Joao 1 9', 'Lucas 11 9', 'Marcos 10 27', 'Lucas 12 31', '1 Joao 3 18'];
 
 async function lerVersiculos(idioma, codigo, cap, desdeVers, limite) {
   return consultar(
@@ -137,7 +160,11 @@ function blocoParaSms(bloco, idioma) {
 // Texto de um bloco para ser lido em voz alta: "João, capítulo 3. Havia entre os fariseus..."
 function blocoParaVoz(bloco, idioma) {
   const chave = bloco.de === 1 ? 'voz_capitulo_de' : 'voz_capitulo_versiculo';
-  const abertura = t(bloco.lingua, chave, { livro: nomeDoLivro(bloco.livro, bloco.lingua), cap: bloco.cap, vers: bloco.de });
+  const abertura = t(bloco.lingua, chave, {
+    livro: nomeFalado(bloco.livro, bloco.lingua),
+    cap: numeroFalado(bloco.cap, bloco.lingua),
+    vers: numeroFalado(bloco.de, bloco.lingua),
+  });
   return `${abertura} ${bloco.versiculos.map((linha) => linha.texto).join(' ')}`;
 }
 
@@ -177,6 +204,18 @@ async function versiculoDoDia(idioma) {
     referencia = interpretarReferencia(VERSICULOS_DO_DIA[diaDoAno % VERSICULOS_DO_DIA.length]);
   }
 
+  // O versiculo sai sempre no idioma da pessoa: se o do dia e de um livro que ainda nao existe
+  // nesse idioma, escolhe-se outro dos livros que existem; sem Biblia nesse idioma, nao ha versiculo.
+  const falta = await oQueFalta(idioma, referencia.livro.codigo);
+  if (falta === 'tudo') return null;
+  if (falta === 'livro') {
+    const livros = await livrosDisponiveis(idioma);
+    const opcoes = VERSICULOS_ALTERNATIVOS.map(interpretarReferencia).filter((ref) => ref && livros.has(ref.livro.codigo));
+    if (opcoes.length === 0) return null;
+    referencia = opcoes[Math.floor(Date.now() / 86400000) % opcoes.length];
+    aprovados.length = 0; // a reflexao aprovada era do outro versiculo
+  }
+
   const pos = { livro: referencia.livro.codigo, cap: referencia.cap, vers: referencia.vers };
   const lingua = await idiomaDoLivro(idioma, pos.livro);
   const linhas = await lerVersiculos(lingua, pos.livro, pos.cap, pos.vers, 1);
@@ -193,6 +232,9 @@ async function versiculoDoDia(idioma) {
 }
 
 module.exports = {
+  livrosDisponiveis,
+  oQueFalta,
+  nomesDisponiveis,
   idiomaDoLivro,
   paginaLeitura,
   blocoDeTexto,

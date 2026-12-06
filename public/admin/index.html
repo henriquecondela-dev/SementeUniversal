@@ -83,8 +83,9 @@
   .entrada .montra { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 44px 52px; color: #dbe9df;
     background: radial-gradient(900px 600px at 0% 100%, #1d7a45 0%, transparent 60%), linear-gradient(160deg, #0c1f15, #123522 70%); }
   /* Fotografia bem ao fundo, quase apagada pelo degrade verde: da ambiente sem roubar a atencao */
-  .entrada .montra::before { content: ""; position: absolute; inset: 0; z-index: 0; background: url("fundo-entrada.jpg") 100% 38% / 128% auto no-repeat; opacity: .38; filter: saturate(.7); }
-  .entrada .montra::after { content: ""; position: absolute; inset: 0; z-index: 0; background: linear-gradient(180deg, rgba(12, 31, 21, .82) 0%, rgba(12, 31, 21, .35) 45%, rgba(12, 31, 21, .9) 100%), linear-gradient(90deg, rgba(12, 31, 21, .55), transparent 70%); }
+  /* Fundo do ecra de entrada: a logo em grande, muito suave, sobre o verde da casa (sem fotografia) */
+  .entrada .montra::before { content: ""; position: absolute; right: -24%; bottom: -24%; width: 86%; aspect-ratio: 1014 / 885; z-index: 0; background: url("logo.svg") center / contain no-repeat; opacity: .10; filter: brightness(0) invert(1); }
+  .entrada .montra::after { content: ""; position: absolute; inset: 0; z-index: 0; background: radial-gradient(60% 45% at 78% 70%, rgba(255, 208, 0, .10), transparent 70%), radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.4px) 0 0 / 22px 22px; }
   .entrada .montra > * { position: relative; z-index: 1; }
   .entrada .montra .marca { color: #fff; }
   .entrada .montra h2 { color: #fff; font-size: 34px; line-height: 1.15; letter-spacing: -.025em; max-width: 440px; font-weight: 600; }
@@ -646,6 +647,7 @@
   let passe = sessionStorage.getItem('semente-passe') || ''; // recebido ao entrar com telefone e senha
   let pessoas = [];
   let pessoasActivas = 0;
+  let temIa = false; // ha chave da IA no servidor (gerar e traduzir resumos)?
   let temAgente = false; // ha um agente de voz configurado para chamadas verdadeiras?
 
   async function api(metodo, rota, corpo) {
@@ -732,6 +734,7 @@
     const numeros = await api('GET', '/resumo');
     pessoasActivas = Number(numeros.pessoas);
     temAgente = Boolean(numeros.agente);
+    temIa = Boolean(numeros.ia);
     // Sem a chave da IA no servidor, o resumo escreve-se a mao
     $('btnGerarResumo').hidden = !numeros.ia;
     $('btnResumoMao').className = numeros.ia ? 'botao secundario' : 'botao principal';
@@ -1012,15 +1015,16 @@
           const aprovado = r.estado === 'aprovado';
           return `<div class="gravacao" data-resumo="${r.id}">
           <div class="topo">
-            <div><strong>Pregação de ${diaCurto(r.dia)}</strong><small>${IDIOMAS[r.idioma] || seguro(r.idioma)}</small></div>
+            <div><strong>${r.origem_id ? 'Tradução · ' : ''}Pregação de ${diaCurto(r.dia)}</strong><small>${IDIOMAS[r.idioma] || seguro(r.idioma)}${r.origem_id ? ' · rascunho feito pela IA: pede a um falante para rever antes de aprovar' : ''}</small></div>
             <span class="etiqueta ${aprovado ? 'activo' : 'simples'}">${aprovado ? 'Aprovado' : 'Rascunho'}</span>
           </div>
           <div><label class="rotulo">SMS <span class="conta" data-conta></span></label><textarea class="campo" data-campo="sms" maxlength="600"${aprovado ? ' readonly' : ''}>${seguro(r.sms || '')}</textarea></div>
           <div><label class="rotulo">Texto que se ouve na chamada</label><textarea class="campo guiao" data-campo="guiao"${aprovado ? ' readonly' : ''}>${seguro(r.guiao || '')}</textarea></div>
           <div class="barra-accoes">
             ${aprovado
-              ? `${r.sms ? '<button class="botao principal pequeno" type="button" data-accao="sms">Enviar SMS a todos</button>' : ''}
-                 ${r.guiao ? '<button class="botao principal pequeno" type="button" data-accao="ligar">Ligar a todos</button>' : ''}
+              ? `${r.sms && !r.origem_id ? '<button class="botao principal pequeno" type="button" data-accao="sms">Enviar SMS a todos</button>' : ''}
+                 ${r.guiao && !r.origem_id ? '<button class="botao principal pequeno" type="button" data-accao="ligar">Ligar a todos</button>' : ''}
+                 ${!r.origem_id && temIa && resumos.filter((t) => t.origem_id === r.id).length < 3 ? '<button class="botao secundario pequeno" type="button" data-accao="traduzir">Traduzir (inglês, sena, ndau)</button>' : ''}
                  <button class="botao secundario pequeno" type="button" data-accao="rascunho">Corrigir</button>`
               : `<button class="botao principal pequeno" type="button" data-accao="aprovar">Guardar e aprovar</button>
                  <button class="botao secundario pequeno" type="button" data-accao="guardar">Guardar rascunho</button>`}
@@ -1134,11 +1138,17 @@
       } else if (accao === 'rascunho') {
         await api('PATCH', `/conteudos/${resumo.id}`, { estado: 'rascunho' });
       } else if (accao === 'sms') {
-        if (!(await confirmar('Enviar o resumo por SMS?', `Vai para os membros activos que querem os resumos da pregação (${pessoas.filter((p) => p.estado === 'activo' && p.aceita_resumos !== 0).length}).`, resumo.sms, 'Enviar SMS'))) return;
-        const feito = await api('POST', '/broadcast', { mensagem: resumo.sms, tipo: 'resumo' });
-        avisar(`SMS enviado a ${feito.enviados} de ${feito.total}.`, feito.falhados ? 'erro' : 'certo');
+        if (!(await confirmar('Enviar o resumo por SMS?', `Cada pessoa recebe-o na sua língua quando há tradução aprovada. Vai para os membros activos que querem os resumos da pregação (${pessoas.filter((p) => p.estado === 'activo' && p.aceita_resumos !== 0).length}).`, resumo.sms, 'Enviar SMS'))) return;
+        const feito = await api('POST', `/conteudos/${resumo.id}/enviar`, {});
+        const porIdioma = Object.entries(feito.idiomas).map(([idioma, n]) => `${IDIOMAS[idioma] || idioma}: ${n}`).join(', ');
+        avisar(`SMS enviado a ${feito.enviados} de ${feito.total}${porIdioma ? ` (${porIdioma})` : ''}.`, feito.falhados ? 'erro' : 'certo');
         carregarEnviadas().catch(() => {});
         carregarNumeros().catch(() => {});
+      } else if (accao === 'traduzir') {
+        botao.disabled = true;
+        botao.textContent = 'A traduzir…';
+        const feito = await api('POST', `/conteudos/${resumo.id}/traduzir`, {});
+        avisar(feito.criadas.length ? `Traduções em rascunho: ${feito.criadas.map((i) => IDIOMAS[i]).join(', ')}. Revê e aprova cada uma.` : 'Este resumo já tem todas as traduções.', 'certo');
       } else if (accao === 'ligar') {
         if (!(await confirmar('Ligar a todos os membros com este resumo?', notaDaFila(), resumo.guiao.slice(0, 220) + (resumo.guiao.length > 220 ? '…' : ''), 'Ligar agora'))) return;
         await api('POST', '/agenda', { destino: `resumo:${resumo.id}` });

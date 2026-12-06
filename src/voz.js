@@ -11,14 +11,15 @@ const crypto = require('crypto');
 const { voz } = require('./africastalking');
 const { consultar } = require('./bd');
 const config = require('./config');
-const { t, idiomaDoTexto, IDIOMAS, VOZ_ESCOLHER_IDIOMA } = require('./textos');
+const { t, idiomaDoTexto, IDIOMAS, NOMES_IDIOMA, VOZ_ESCOLHER_IDIOMA } = require('./textos');
 const contactos = require('./contactos');
 const audios = require('./audios');
 const elevenlabs = require('./elevenlabs');
 const biblia = require('./biblia');
+const { numeroFalado } = require('./numeros');
 const quiz = require('./quiz');
 const leitura = require('./leitura');
-const { livroPorNumero } = require('./biblia-livros');
+const { livroPorNumero, nomeFalado } = require('./biblia-livros');
 
 const TAMANHO_BLOCO_BIBLIA = 900; // caracteres lidos de cada vez (cerca de 1 minuto)
 const PASSAGENS_CONHECIDAS = [
@@ -69,12 +70,18 @@ async function frase(idioma, chaveDoTexto) {
 
 // Primeira chamada: a pessoa fixa o idioma (cada frase e dita na sua propria lingua)
 async function noIdioma() {
-  return [
-    pedirTeclas('idioma', {}, [
-      await frase('pt', 'voz_boas_vindas'),
-      await dizer('pt', 'fixo-idioma', VOZ_ESCOLHER_IDIOMA, 'fixo'),
-    ]),
-  ];
+  const falas = [await frase('pt', 'voz_boas_vindas')];
+  for (const idioma of IDIOMAS) {
+    falas.push(await dizer(idioma, 'fixo-escolher-idioma', VOZ_ESCOLHER_IDIOMA[idioma], 'fixo'));
+  }
+  return [pedirTeclas('idioma', {}, falas)];
+}
+
+// Diz um texto que muda de pessoa para pessoa (pontos, perguntas): a chave vem do proprio texto,
+// para a mesma frase nunca ser gerada duas vezes
+function dizerVariavel(idioma, prefixo, texto) {
+  const marca = crypto.createHash('md5').update(texto).digest('hex').slice(0, 12);
+  return dizer(idioma, `${prefixo}-${marca}`, texto, 'fixo');
 }
 
 async function noMenu(ctx, comBoasVindas = false) {
@@ -118,7 +125,13 @@ async function comRepetir(ctx, elemento, destino) {
 async function noResumo(ctx, id = null) {
   let linhas;
   if (id) {
-    linhas = await consultar("SELECT id, idioma, guiao FROM conteudos WHERE id = ? AND tipo = 'resumo' AND estado = 'aprovado' AND guiao IS NOT NULL", [id]);
+    // Se houver uma traducao aprovada no idioma da pessoa, ouve essa; senao, o resumo original
+    linhas = await consultar(
+      `SELECT id, idioma, guiao FROM conteudos
+       WHERE (id = ? OR origem_id = ?) AND tipo = 'resumo' AND estado = 'aprovado' AND guiao IS NOT NULL AND guiao <> ''
+       ORDER BY (idioma = ?) DESC, (id = ?) DESC LIMIT 1`,
+      [id, id, ctx.idioma, id]
+    );
   } else {
     const igrejaId = await leitura.igrejaDoContacto(ctx.contacto.id);
     linhas = await consultar(
@@ -135,15 +148,28 @@ async function noResumo(ctx, id = null) {
   return comRepetir(ctx, elemento, id ? `resumo:${id}` : 'resumo');
 }
 
+// A Biblia so e lida no idioma da pessoa. Quando falta, a chamada diz porque (e que livros ja existem).
+// Devolve os elementos a dizer, ou null se pode ler.
+async function avisoDeFalta(ctx, codigoDoLivro) {
+  const falta = await biblia.oQueFalta(ctx.idioma, codigoDoLivro);
+  if (!falta) return null;
+  const lingua = NOMES_IDIOMA[ctx.idioma] || ctx.idioma;
+  const textoEm = idiomaDoTexto(ctx.idioma, 'voz_biblia_indisponivel');
+  const texto = falta === 'tudo'
+    ? t(textoEm, 'voz_biblia_indisponivel', { lingua })
+    : t(textoEm, 'voz_livro_indisponivel', { lingua, livros: await biblia.nomesDisponiveis(ctx.idioma) });
+  return [await dizer(textoEm, `fixo-biblia-falta-${falta}`, texto, 'fixo'), ...(await noMenu(ctx))];
+}
+
 async function noVersiculo(ctx) {
   const versiculo = await biblia.versiculoDoDia(ctx.idioma);
-  if (!versiculo) return [await frase(ctx.idioma, 'voz_sem_conteudo'), ...(await noMenu(ctx))];
+  if (!versiculo) return (await avisoDeFalta(ctx)) || [await frase(ctx.idioma, 'voz_sem_conteudo'), ...(await noMenu(ctx))];
 
   const lingua = versiculo.lingua;
   const onde = t(lingua, 'voz_capitulo_versiculo', {
-    livro: versiculo.livro.nomes[lingua] || versiculo.livro.nomes.pt,
-    cap: versiculo.pos.cap,
-    vers: versiculo.pos.vers,
+    livro: nomeFalado(versiculo.livro, lingua),
+    cap: numeroFalado(versiculo.pos.cap, lingua),
+    vers: numeroFalado(versiculo.pos.vers, lingua),
   });
   const texto = [t(lingua, 'voz_versiculo_hoje'), onde, versiculo.texto, versiculo.reflexao || ''].join(' ').trim();
   const hoje = new Date().toISOString().slice(0, 10);
@@ -152,11 +178,15 @@ async function noVersiculo(ctx) {
 }
 
 async function noBiblia(ctx) {
+  const aviso = await avisoDeFalta(ctx);
+  if (aviso) return aviso;
   return [pedirTeclas('biblia', {}, [await frase(ctx.idioma, 'voz_biblia_menu')]), await frase(ctx.idioma, 'voz_despedida')];
 }
 
 // Le um bloco da Biblia a partir da posicao e guarda onde a pessoa ficou
 async function noLer(ctx, pos) {
+  const aviso = await avisoDeFalta(ctx, pos.livro);
+  if (aviso) return aviso;
   const bloco = await biblia.blocoDeTexto(ctx.idioma, pos, TAMANHO_BLOCO_BIBLIA);
   if (!bloco) return [await frase(ctx.idioma, 'voz_biblia_sem_texto'), ...(await noMenu(ctx))];
 
@@ -198,7 +228,7 @@ async function noCapituloConcluido(ctx, pos, feito, proxima) {
   const [a, b, c] = pergunta.opcoes;
   return [
     ...falas,
-    pedirTeclas('cap-pergunta', { l: pos.livro, c: pos.cap, k: pergunta.certa, o: pergunta.opcoes.join('|'), ...seguinte }, [ler(t(lingua, 'voz_cap_pergunta', { a, b, c }))], {
+    pedirTeclas('cap-pergunta', { l: pos.livro, c: pos.cap, k: pergunta.certa, o: pergunta.opcoes.join('|'), ...seguinte }, [await dizerVariavel(lingua, 'leitura-pergunta', t(lingua, 'voz_cap_pergunta', { a, b, c }))], {
       espera: 12,
     }),
     await frase(ctx.idioma, 'voz_despedida'),
@@ -215,7 +245,7 @@ async function noPontos(ctx) {
     const lugar = lista.findIndex((leitor) => leitor.id === ctx.contacto.id) + 1;
     texto = t(lingua, 'voz_pontos', { pontos: leitura.formatarPontos(meu.decimos, lingua), capitulos: meu.capitulos, lugar: lugar || lista.length + 1 });
   }
-  return [ler(texto), ...(await noBiblia(ctx))];
+  return [await dizerVariavel(lingua, 'leitura-meus-pontos', texto), ...(await noBiblia(ctx))];
 }
 
 async function noQuiz(ctx) {
@@ -241,7 +271,15 @@ async function tratarTecla(ctx, passo, tecla, parametros) {
     await contactos.definirIdioma(ctx.contacto.id, idioma);
     ctx.contacto.idioma = idioma;
     ctx.idioma = idioma;
-    return noDestino(ctx, ctx.chamada.destino);
+    const seguinte = await noDestino(ctx, ctx.chamada.destino);
+    // Idioma sem Biblia (ndau): a pessoa fica a saber logo, na lingua dela, antes do menu
+    const destino = String(ctx.chamada.destino || 'menu');
+    if (!destino.startsWith('biblia') && destino !== 'versiculo' && (await biblia.oQueFalta(idioma)) === 'tudo') {
+      const textoEm = idiomaDoTexto(idioma, 'voz_biblia_indisponivel');
+      const texto = t(textoEm, 'voz_biblia_indisponivel', { lingua: NOMES_IDIOMA[idioma] || idioma });
+      return [await dizer(textoEm, 'fixo-biblia-falta-tudo', texto, 'fixo'), ...seguinte];
+    }
+    return seguinte;
   }
 
   if (passo === 'menu') {
@@ -320,7 +358,7 @@ async function tratarTecla(ctx, passo, tecla, parametros) {
     await leitura.guardarResposta(ctx.contacto.id, parametros.l, Number(parametros.c), t(lingua, 'voz_cap_pergunta', { a, b, c }), opcoes[Number(tecla) - 1] || tecla, certa);
 
     const falas = [await frase(ctx.idioma, certa ? 'voz_quiz_certo' : 'voz_quiz_errado')];
-    if (!certa) falas.push(ler(t(lingua, 'voz_cap_resposta', { resposta: opcoes[Number(parametros.k) - 1] || '' })));
+    if (!certa) falas.push(await dizerVariavel(lingua, 'leitura-resposta', t(lingua, 'voz_cap_resposta', { resposta: opcoes[Number(parametros.k) - 1] || '' })));
     const proxima = parametros.nl ? { livro: parametros.nl, cap: Number(parametros.nc), vers: Number(parametros.nv) } : null;
     return [...falas, ...(proxima ? await noLer(ctx, proxima) : [await frase(ctx.idioma, 'voz_despedida')])];
   }

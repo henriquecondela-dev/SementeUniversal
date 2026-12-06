@@ -1,20 +1,20 @@
 // Desafio biblico: a mesma logica serve o USSD e as chamadas.
 const { consultar } = require('./bd');
+const { REVISTO } = require('./textos');
 
-// Proxima pergunta aprovada a que a pessoa ainda nao respondeu.
-// Procura primeiro no idioma dela; se nao houver, em portugues.
+// Proxima pergunta a que a pessoa ainda nao respondeu, so no idioma dela (nunca cai para portugues).
+// Nos idiomas ainda por rever (sena, ndau) as perguntas traduzidas estao em rascunho e so saem
+// com MOSTRAR_RASCUNHOS=true, como os menus.
 async function proximaPergunta(contactoId, idioma) {
-  for (const lingua of idioma === 'pt' ? ['pt'] : [idioma, 'pt']) {
-    const linhas = await consultar(
-      `SELECT p.* FROM quiz_perguntas p
-       LEFT JOIN quiz_respostas r ON r.pergunta_id = p.id AND r.contacto_id = ?
-       WHERE p.estado = 'aprovado' AND p.idioma = ? AND r.pergunta_id IS NULL
-       ORDER BY p.id LIMIT 1`,
-      [contactoId, lingua]
-    );
-    if (linhas[0]) return linhas[0];
-  }
-  return null;
+  const estados = !REVISTO[idioma] && process.env.MOSTRAR_RASCUNHOS === 'true' ? ['aprovado', 'rascunho'] : ['aprovado'];
+  const linhas = await consultar(
+    `SELECT p.* FROM quiz_perguntas p
+     LEFT JOIN quiz_respostas r ON r.pergunta_id = p.id AND r.contacto_id = ?
+     WHERE p.estado IN (?) AND p.idioma = ? AND r.pergunta_id IS NULL
+     ORDER BY p.id LIMIT 1`,
+    [contactoId, estados, idioma]
+  );
+  return linhas[0] || null;
 }
 
 async function buscarPergunta(id) {

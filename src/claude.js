@@ -66,6 +66,17 @@ async function gerarResumo(notas, idioma = 'pt') {
   throw new Error('O resumo para SMS passou sempre dos 160 caracteres. Encurta as notas ou escreve o SMS a mao.');
 }
 
+// Resumo ja escrito -> o mesmo resumo noutro idioma (SMS e texto da chamada). Fica em rascunho, como tudo.
+async function traduzirResumo(sms, guiao, idioma) {
+  const esquema = z.object({ sms: z.string(), guiao: z.string() });
+  const sistema =
+    `${BASE} Traduz para ${NOMES[idioma]} o resumo de uma pregacao. Recebes "sms" e "guiao" e devolves os dois traduzidos. ` +
+    'Nao acrescentes nem tires ideias. O sms fica curto (no maximo 300 caracteres). O guiao e para ser lido em voz alta numa chamada. ' +
+    'Um campo que venha vazio fica vazio.';
+  const resultado = await pedir(sistema, JSON.stringify({ sms: sms || '', guiao: guiao || '' }), esquema);
+  return { sms: paraSms(resultado.sms).slice(0, 600), guiao: resultado.guiao.trim() };
+}
+
 // Versiculo -> reflexao curta para ser ouvida (2 ou 3 frases)
 async function gerarReflexao(referencia, textoDoVersiculo, idioma = 'pt') {
   const esquema = z.object({ reflexao: z.string() });
@@ -110,4 +121,23 @@ async function gerarPerguntas(quantidade, tema, idioma = 'pt') {
     );
 }
 
-module.exports = { gerarResumo, gerarReflexao, gerarPerguntas };
+// Perguntas do desafio ja aprovadas -> as mesmas perguntas noutro idioma (a resposta certa nao muda de lugar)
+async function traduzirPerguntas(perguntas, idioma) {
+  const esquema = z.object({
+    perguntas: z.array(z.object({ id: z.number().int(), pergunta: z.string(), opcao_a: z.string(), opcao_b: z.string(), opcao_c: z.string() })),
+  });
+  const sistema =
+    `${BASE} Traduz para ${NOMES[idioma]} perguntas de escolha multipla sobre a Biblia. Devolves cada pergunta com o mesmo "id" ` +
+    'e as tres opcoes pela mesma ordem. Pergunta com no maximo 100 caracteres; cada opcao com no maximo 18. ' +
+    'Nomes de pessoas e lugares da Biblia ficam como se dizem nesse idioma. Sem acentos.';
+  const resultado = await pedir(sistema, JSON.stringify(perguntas), esquema);
+  return resultado.perguntas.map((p) => ({
+    id: p.id,
+    pergunta: paraSms(p.pergunta).slice(0, 110),
+    opcao_a: paraSms(p.opcao_a).slice(0, 20),
+    opcao_b: paraSms(p.opcao_b).slice(0, 20),
+    opcao_c: paraSms(p.opcao_c).slice(0, 20),
+  }));
+}
+
+module.exports = { gerarResumo, traduzirResumo, gerarReflexao, gerarPerguntas, traduzirPerguntas };

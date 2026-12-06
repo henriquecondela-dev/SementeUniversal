@@ -106,6 +106,21 @@ const LIVROS = TABELA.trim()
 
 const POR_CODIGO = new Map(LIVROS.map((livro) => [livro.codigo, livro]));
 
+// Nomes dos livros que ja existem em sena (os outros ficam com o nome portugues).
+// "falado" e como o nome e dito numa chamada. RASCUNHO, POR REVER por um falante nativo.
+const NOMES_SENA = {
+  MAR: { nome: 'Marko', falado: 'Marko' },
+  LUK: { nome: 'Luka', falado: 'Luka' },
+  '1JO': { nome: '1 Jwau', falado: 'Tsamba yakutoma ya Jwau' },
+  '2JO': { nome: '2 Jwau', falado: 'Tsamba yaciwiri ya Jwau' },
+  '3JO': { nome: '3 Jwau', falado: 'Tsamba yacitatu ya Jwau' },
+};
+for (const [codigo, { nome, falado }] of Object.entries(NOMES_SENA)) {
+  const livro = POR_CODIGO.get(codigo);
+  livro.nomes.sena = nome;
+  livro.falados = { sena: falado };
+}
+
 // Nome escrito -> livro. As formas exactas ganham sempre; depois tenta-se pelo inicio do nome.
 const POR_NOME = new Map();
 function juntarNome(nome, livro) {
@@ -139,6 +154,11 @@ function livrosDoTestamento(testamento) {
 // Nome do livro no idioma da pessoa (sena e ndau usam o portugues por agora)
 function nomeDoLivro(livro, idioma) {
   return livro.nomes[idioma] || livro.nomes.pt;
+}
+
+// Como o nome do livro e dito numa chamada ("1 Jwau" -> "Tsamba yakutoma ya Jwau")
+function nomeFalado(livro, idioma) {
+  return (livro.falados && livro.falados[idioma]) || nomeDoLivro(livro, idioma);
 }
 
 function abreviatura(livro, idioma) {
@@ -237,6 +257,7 @@ function montarPagina(versiculos, prefixo, desloc, orcamento) {
 
 module.exports = {
   LIVROS,
+  nomeFalado,
   livroPorCodigo,
   livroPorNumero,
   livrosDoTestamento,
