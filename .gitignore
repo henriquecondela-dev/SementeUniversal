@@ -1,3 +1,13 @@
 node_modules/
 .env
+.env.*
+!.env.example
 public/audios/*.mp3
+
+.playwright-mcp/
+
+database/exportacoes/
+public/audios/*.wav
+public/audios/*.m4a
+public/audios/*.ogg
+public/audios/*.aac

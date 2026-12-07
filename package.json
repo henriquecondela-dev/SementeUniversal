@@ -1,22 +1,32 @@
 {
   "name": "semente-universal-api",
   "version": "0.1.0",
-  "description": "MVP da Semente Universal: registo por USSD, broadcast de SMS e chamadas com audio (Africa's Talking)",
+  "description": "Semente Universal: registo, Biblia e desafio biblico por USSD, SMS e chamadas com audio (Africa's Talking)",
   "main": "src/servidor.js",
   "scripts": {
     "dev": "nodemon src/servidor.js",
-    "start": "node src/servidor.js"
+    "start": "node src/servidor.js",
+    "test": "node --test",
+    "importar-biblia": "node scripts/importar-biblia.js",
+    "gerar-audio": "node scripts/gerar-audio.js",
+    "gerar-quiz": "node scripts/gerar-quiz.js",
+    "exportar-bd": "node scripts/exportar-bd.js",
+    "criar-igreja": "node scripts/criar-igreja.js",
+    "testar-sms": "node scripts/testar-sms.js",
+    "demo-leitura": "node scripts/demo-leitura.js"
   },
   "engines": {
     "node": ">=20"
   },
   "license": "MIT",
   "dependencies": {
-    "africastalking": "^0.8.4",
+    "@anthropic-ai/sdk": "^1.17.0",
+    "africastalking": "^0.7.9",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "multer": "^2.5.0",
-    "mysql2": "^3.26.1"
+    "mysql2": "^3.26.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "nodemon": "^3.1.11"

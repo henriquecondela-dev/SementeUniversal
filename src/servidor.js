@@ -4,7 +4,7 @@ const express = require('express');
 const config = require('./config');
 const { consultar } = require('./bd');
 const { rotaUssd } = require('./ussd');
-const { rotaVoz } = require('./voz');
+const { rotaVoz, rotaVozTecla } = require('./voz');
 const rotasEquipa = require('./equipa');
 
 const app = express();
@@ -19,32 +19,47 @@ app.use((pedido, resposta, seguinte) => {
   seguinte();
 });
 
-// Mostra cada pedido no terminal
+// Mostra cada pedido no terminal (menos as perguntas repetidas do simulador)
 app.use((pedido, resposta, seguinte) => {
-  console.log(new Date().toLocaleTimeString(), pedido.method, pedido.path.replace(config.segredoCallback, '***'));
+  if (pedido.path !== '/simulador/api/estado') {
+    console.log(new Date().toLocaleTimeString(), pedido.method, pedido.path.replace(config.segredoCallback, '***'));
+  }
   seguinte();
 });
 
 // MP3 publicos (a Africa's Talking descarrega-os para tocar nas chamadas)
 app.use('/audios', express.static(path.join(__dirname, '..', 'public', 'audios')));
 
-app.get('/saude', (pedido, resposta) => resposta.json({ ok: true }));
+app.get('/saude', (pedido, resposta) => resposta.json({ ok: true, modoVoz: config.modoVoz }));
 
 // Callbacks da Africa's Talking: so funcionam com o segredo certo no caminho
-app.post('/callbacks/:segredo/ussd', (pedido, resposta, seguinte) => {
-  if (pedido.params.segredo !== config.segredoCallback) return resposta.sendStatus(404);
-  rotaUssd(pedido, resposta).catch(seguinte);
-});
+function comSegredo(rota) {
+  return (pedido, resposta, seguinte) => {
+    if (pedido.params.segredo !== config.segredoCallback) return resposta.sendStatus(404);
+    rota(pedido, resposta).catch(seguinte);
+  };
+}
 
-app.post('/callbacks/:segredo/voz', (pedido, resposta, seguinte) => {
-  if (pedido.params.segredo !== config.segredoCallback) return resposta.sendStatus(404);
-  rotaVoz(pedido, resposta).catch(seguinte);
-});
+app.post('/callbacks/:segredo/ussd', comSegredo(rotaUssd));
+app.post('/callbacks/:segredo/voz', comSegredo(rotaVoz));
+app.post('/callbacks/:segredo/voz/tecla', comSegredo(rotaVozTecla));
 
 app.use('/api', rotasEquipa);
 
+// Painel da igreja (pede a chave da equipa ao entrar)
+app.use('/admin', express.static(path.join(__dirname, '..', 'public', 'admin')));
+
+// Telefone simulado: so no modo de desenvolvimento/demo, nunca no servidor real
+if (config.modoVoz === 'simulado') {
+  app.use('/simulador/api', require('./simulador'));
+  app.use('/simulador', express.static(path.join(__dirname, '..', 'public', 'simulador')));
+}
+
 // Qualquer erro nao tratado acaba aqui
 app.use((erro, pedido, resposta, seguinte) => {
+  // Corpo mal formado (JSON invalido) ou grande demais: a culpa e do pedido, nao do servidor
+  if (erro.type === 'entity.parse.failed') return resposta.status(400).json({ ok: false, erro: 'JSON invalido no corpo do pedido' });
+  if (erro.type === 'entity.too.large') return resposta.status(413).json({ ok: false, erro: 'Pedido grande demais' });
   console.error('[erro]', erro);
   resposta.status(500).json({ ok: false, erro: 'Erro interno do servidor' });
 });
@@ -58,7 +73,14 @@ async function arrancar() {
     process.exit(1);
   }
 
-  app.listen(config.porta, () => console.log(`Semente Universal a correr na porta ${config.porta}`));
+  app.listen(config.porta, () => {
+    console.log(`Semente Universal a correr na porta ${config.porta} (voz: ${config.modoVoz})`);
+    if (config.modoVoz === 'simulado') console.log(`Telefone simulado: http://localhost:${config.porta}/simulador/`);
+    require('./palavra').iniciar(); // envio automatico da Palavra de hoje
+    require('./igrejas').prepararTabela().catch((erro) => console.error('[igrejas]', erro.message));
+    require('./leitura').prepararTabelas().catch((erro) => console.error('[leitura]', erro.message)); // pontos e ranking
+    require('./agenda').iniciar().catch((erro) => console.error('[agenda]', erro.message)); // chamadas agendadas
+  });
 }
 
 arrancar();

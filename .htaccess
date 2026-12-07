@@ -1,0 +1,6 @@
+# Apache (XAMPP). A Semente Universal corre em Node.js na porta 3000, nao no Apache.
+# Daqui so sai a pagina de entrada, que encaminha para la. Tudo o resto fica fechado:
+# sem isto, o Apache mostrava o .env (chaves e senha da base de dados) a quem pedisse.
+RewriteEngine On
+RewriteRule ^(index\.html)?$ - [L]
+RewriteRule ^ - [F]

@@ -1,0 +1,1371 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<title>Semente Universal · Painel da igreja</title>
+<script>
+  // Tema escolhido neste navegador (claro por omissao). Fica aqui em cima para a pagina nao piscar.
+  try { if (localStorage.getItem('semente-tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch (erro) { /* sem memoria: fica claro */ }
+  // Pagina recarregada com a sessao aberta: mostra logo o painel, sem passar pelo ecra de entrada
+  try { if (sessionStorage.getItem('semente-passe')) document.documentElement.dataset.sessao = 'aberta'; } catch (erro) { /* sem memoria: pede a senha */ }
+</script>
+<style>
+  :root {
+    --verde: #17693a; --verde-forte: #0f4f2a; --verde-claro: #e8f3ec; --noite: #0c1f15; --noite-2: #143021;
+    --tinta: #101828; --texto: #344054; --cinza: #667085; --linha: #e4e7ec; --fundo: #f7f8fa; --branco: #fff;
+    --vermelho: #b42318; --vermelho-claro: #fef3f2; --ambar: #b54708; --ambar-claro: #fffaeb;
+    --sombra: 0 1px 2px rgba(16, 24, 40, .05);
+  }
+  /* ---------- Modo escuro: as mesmas pecas, outras cores ---------- */
+  :root[data-tema="escuro"] {
+    color-scheme: dark;
+    --verde: #238a4b; --verde-forte: #8fdcaa; --verde-claro: #12301f;
+    --tinta: #f0f3f6; --texto: #c9d1d9; --cinza: #8b949e; --linha: #2a313c; --fundo: #0d1117; --branco: #161b22;
+    --vermelho: #ff8a80; --vermelho-claro: #3a1715; --ambar: #f5b461; --ambar-claro: #33240f;
+    --sombra: 0 1px 2px rgba(0, 0, 0, .4);
+  }
+  [data-tema="escuro"] .campo, [data-tema="escuro"] .botao.secundario { border-color: #3a424e; }
+  [data-tema="escuro"] .campo::placeholder { color: #6e7681; }
+  [data-tema="escuro"] .botao.principal:hover { background: #1c743e; }
+  [data-tema="escuro"] .botao.secundario:hover, [data-tema="escuro"] .lateral button:hover, [data-tema="escuro"] .lateral a:hover { background: #1f2630; }
+  [data-tema="escuro"] .lateral button svg, [data-tema="escuro"] .lateral a svg { color: #8b949e; }
+  [data-tema="escuro"] .lateral button[aria-current="page"] svg { color: #8fdcaa; }
+  [data-tema="escuro"] .lateral .conta-igreja .iniciais { background: #238a4b; }
+  [data-tema="escuro"] .topo { background: rgba(13, 17, 23, .88); }
+  [data-tema="escuro"] .tabela th { background: #1a2029; }
+  [data-tema="escuro"] .tabela td, [data-tema="escuro"] .proximos > div { border-bottom-color: #222933; }
+  [data-tema="escuro"] .tabela tbody tr:hover { background: #1a2029; }
+  [data-tema="escuro"] .pessoa .iniciais { background: #242c37; }
+  [data-tema="escuro"] .etiqueta.activo { border-color: #1f5133; }
+  [data-tema="escuro"] .etiqueta.fora { border-color: #6b2620; }
+  [data-tema="escuro"] .previa { background: #0d1117; }
+  [data-tema="escuro"] .aviso { background: #2a313c; }
+  [data-tema="escuro"] .aviso.erro { background: #b42318; }
+  [data-tema="escuro"] .aviso.certo { background: #17693a; }
+  [data-tema="escuro"] dialog { background: #161b22; }
+  [data-tema="escuro"] dialog::backdrop { background: rgba(0, 0, 0, .6); }
+  .topo .lado-topo { display: flex; align-items: center; gap: 14px; }
+  .botao-tema { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--linha); border-radius: 8px; background: var(--branco); color: var(--texto); }
+  .botao-tema:hover { color: var(--tinta); border-color: var(--cinza); }
+  .botao-tema .sol, [data-tema="escuro"] .botao-tema .lua { display: none; }
+  [data-tema="escuro"] .botao-tema .sol { display: block; }
+  .entrada .botao-tema { position: absolute; top: 20px; right: 20px; }
+  .entrada .lado { position: relative; }
+
+  * { box-sizing: border-box; }
+  [data-sessao="aberta"] #entrada { display: none; }
+  [data-sessao="aberta"] #painel[hidden] { display: grid !important; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 14px/1.5 Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2 { color: var(--tinta); margin: 0; letter-spacing: -.015em; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  svg { width: 18px; height: 18px; flex: none; }
+  :focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+
+  .campo { width: 100%; padding: 9px 12px; border: 1px solid #d0d5dd; border-radius: 8px; background: var(--branco); color: var(--tinta); box-shadow: var(--sombra); transition: border-color .15s, box-shadow .15s; }
+  .campo:focus { outline: none; border-color: var(--verde); box-shadow: 0 0 0 4px rgba(23, 105, 58, .12); }
+  .campo::placeholder { color: #98a2b3; }
+  label.rotulo { display: block; font-size: 13px; font-weight: 500; color: var(--texto); margin-bottom: 6px; }
+  .botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid transparent; border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 14px; white-space: nowrap; box-shadow: var(--sombra); transition: background .15s, border-color .15s; }
+  .botao.principal { background: var(--verde); color: #fff; }
+  .botao.principal:hover { background: var(--verde-forte); }
+  .botao.secundario { background: var(--branco); border-color: #d0d5dd; color: var(--texto); }
+  .botao.secundario:hover { background: #f9fafb; color: var(--tinta); }
+  .botao.pequeno { padding: 6px 11px; font-size: 13px; }
+  .botao:disabled { opacity: .5; cursor: default; }
+
+  /* ---------- Entrada: marca a esquerda, formulario a direita ---------- */
+  .entrada { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); background: var(--branco); }
+  .entrada .montra { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 44px 52px; color: #dbe9df;
+    background: radial-gradient(900px 600px at 0% 100%, #1d7a45 0%, transparent 60%), linear-gradient(160deg, #0c1f15, #123522 70%); }
+  /* Fotografia bem ao fundo, quase apagada pelo degrade verde: da ambiente sem roubar a atencao */
+  /* Fundo do ecra de entrada: a logo em grande, muito suave, sobre o verde da casa (sem fotografia) */
+  .entrada .montra::before { content: ""; position: absolute; right: -24%; bottom: -24%; width: 86%; aspect-ratio: 1014 / 885; z-index: 0; background: url("logo.svg") center / contain no-repeat; opacity: .10; filter: brightness(0) invert(1); }
+  .entrada .montra::after { content: ""; position: absolute; inset: 0; z-index: 0; background: radial-gradient(60% 45% at 78% 70%, rgba(255, 208, 0, .10), transparent 70%), radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.4px) 0 0 / 22px 22px; }
+  .entrada .montra > * { position: relative; z-index: 1; }
+  .entrada .montra .marca { color: #fff; }
+  .entrada .montra h2 { color: #fff; font-size: 34px; line-height: 1.15; letter-spacing: -.025em; max-width: 440px; font-weight: 600; }
+  .entrada .montra p { margin: 16px 0 0; max-width: 420px; font-size: 15.5px; color: #b9d0c0; }
+  .entrada .provas { display: flex; gap: 32px; flex-wrap: wrap; font-size: 13px; color: #9dbba8; }
+  .entrada .provas b { display: block; color: #fff; font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+  .entrada .lado { display: grid; place-items: center; padding: 32px 24px; }
+  .entrada form { width: min(360px, 100%); display: grid; gap: 18px; }
+  .marca { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--tinta); font-size: 15px; letter-spacing: -.01em; }
+  .marca .selo { width: 38px; height: 38px; border-radius: 9px; background: #fff; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+  .marca .selo img { width: 31px; height: 31px; display: block; }
+  .entrada form h1 { font-size: 26px; letter-spacing: -.02em; }
+  .entrada form > p { margin: -12px 0 4px; color: var(--cinza); }
+  .campos-entrada { display: grid; gap: 14px; text-align: left; }
+  .erro-entrada { color: var(--vermelho); font-size: 13.5px; min-height: 20px; margin: -8px 0; }
+  .entrada form .botao { padding: 11px 14px; }
+  .entrada .rodape { font-size: 12.5px; color: #98a2b3; text-align: center; }
+
+  /* ---------- Estrutura ---------- */
+  .painel { min-height: 100%; display: grid; grid-template-columns: 252px minmax(0, 1fr); }
+  .lateral { background: var(--branco); border-right: 1px solid var(--linha); color: var(--texto); padding: 18px 14px 14px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .lateral .marca { padding: 2px 8px 18px; }
+  .lateral .grupo { font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: #98a2b3; padding: 14px 10px 6px; }
+  .lateral button, .lateral a { display: flex; align-items: center; gap: 11px; width: 100%; border: 0; background: none; color: inherit; padding: 8px 10px; border-radius: 7px; font-weight: 500; text-decoration: none; text-align: left; }
+  .lateral button svg, .lateral a svg { color: #667085; }
+  .lateral button:hover, .lateral a:hover { background: #f4f5f7; color: var(--tinta); }
+  .lateral button[aria-current="page"] { background: var(--verde-claro); color: var(--verde-forte); font-weight: 600; }
+  .lateral button[aria-current="page"] svg { color: var(--verde); }
+  .lateral .fundo { margin-top: auto; display: grid; gap: 2px; border-top: 1px solid var(--linha); padding-top: 12px; }
+  .lateral .conta-igreja { display: flex; align-items: center; gap: 10px; padding: 10px 8px 4px; min-width: 0; }
+  .lateral .conta-igreja .iniciais { width: 34px; height: 34px; border-radius: 8px; background: var(--noite); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
+  .lateral .conta-igreja strong { display: block; color: var(--tinta); font-size: 13px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lateral .conta-igreja small { color: var(--cinza); font-size: 12px; }
+
+  .area { min-width: 0; display: flex; flex-direction: column; }
+  .topo { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 32px; background: rgba(255, 255, 255, .9); backdrop-filter: blur(8px); border-bottom: 1px solid var(--linha); }
+  .migalhas { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--cinza); min-width: 0; }
+  .migalhas b { color: var(--tinta); font-weight: 600; }
+  .topo .data { font-size: 13px; color: var(--cinza); white-space: nowrap; }
+  .conteudo { padding: 28px 32px 56px; max-width: 1180px; width: 100%; }
+  .cabeca { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+  .cabeca h1 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+  .cabeca p { margin: 4px 0 0; color: var(--cinza); max-width: 720px; }
+
+  .cartao { background: var(--branco); border: 1px solid var(--linha); border-radius: 10px; box-shadow: var(--sombra); }
+  .cartao > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--linha); }
+  .cartao > header h2 { font-size: 15px; font-weight: 600; }
+  .cartao .corpo { padding: 20px; display: grid; gap: 16px; }
+  .grelha { display: grid; gap: 16px; }
+  .duas { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+
+  /* Indicadores */
+  .indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .indicador { padding: 18px 20px; display: grid; gap: 10px; }
+  .indicador .linha-cima { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 500; color: var(--cinza); }
+  .indicador .icone { width: 30px; height: 30px; border-radius: 7px; border: 1px solid var(--linha); color: var(--texto); display: grid; place-items: center; }
+  .indicador .icone svg { width: 16px; height: 16px; }
+  .indicador b { display: block; font-size: 30px; line-height: 1; color: var(--tinta); font-weight: 600; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+  .indicador small { font-size: 12.5px; color: var(--cinza); }
+
+  /* Actividade (barras dos ultimos 7 dias) e proximos envios */
+  .barras { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: end; height: 150px; }
+  .barras .dia { display: grid; grid-template-rows: 1fr auto; gap: 8px; height: 100%; text-align: center; font-size: 12px; color: var(--cinza); }
+  .barras .colunas { display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+  .barras .colunas i { width: 14px; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--verde); }
+  .barras .colunas i + i { background: #9bc7ab; }
+  .barras .hoje { color: var(--tinta); font-weight: 600; }
+  .legenda { display: flex; gap: 16px; font-size: 12.5px; color: var(--cinza); }
+  .legenda i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--verde); margin-right: 6px; }
+  .legenda span + span i { background: #9bc7ab; }
+  .proximos { display: grid; }
+  .proximos > div { display: flex; align-items: center; gap: 12px; padding: 13px 20px; border-bottom: 1px solid #f0f2f5; }
+  .proximos > div:last-child { border-bottom: 0; }
+  .proximos .hora { min-width: 58px; font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+  .proximos small { display: block; color: var(--cinza); font-size: 12.5px; }
+
+  /* Tabelas */
+  .tabela { width: 100%; border-collapse: collapse; }
+  .tabela th { text-align: left; font-size: 12px; font-weight: 500; color: var(--cinza); padding: 10px 20px; background: #f9fafb; border-bottom: 1px solid var(--linha); white-space: nowrap; }
+  .tabela td { padding: 12px 20px; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+  .tabela tr:last-child td { border-bottom: 0; }
+  .tabela tbody tr:hover { background: #fafbfc; }
+  .pessoa { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .pessoa .iniciais { width: 32px; height: 32px; border-radius: 50%; background: #f0f2f5; color: var(--texto); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
+  .pessoa strong { color: var(--tinta); font-weight: 500; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pessoa small { color: var(--cinza); font-size: 12.5px; }
+  .etiqueta { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--linha); font-size: 12px; font-weight: 500; background: var(--branco); color: var(--texto); white-space: nowrap; }
+  .etiqueta.activo { background: var(--verde-claro); border-color: #cfe5d6; color: var(--verde-forte); }
+  .etiqueta.fora { background: var(--vermelho-claro); border-color: #fecdca; color: var(--vermelho); }
+  .etiqueta::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .etiqueta.simples::before { display: none; }
+  .numero { font-variant-numeric: tabular-nums; }
+  .direita { text-align: right; }
+  .vazio { text-align: center; color: var(--cinza); padding: 36px 18px !important; }
+  .rolar { overflow-x: auto; }
+
+  /* Mensagem */
+  textarea.campo { resize: vertical; min-height: 120px; line-height: 1.5; }
+  .barra-accoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* Mensagens enviadas: uma linha por mensagem; clicar abre o texto inteiro */
+  .msg-curta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .msg-curta[aria-expanded="true"] { display: block; white-space: pre-line; }
+  .msg-curta:hover { color: var(--verde); }
+
+  /* Para quem vai a mensagem: todos ou so os membros escolhidos */
+  .destino { display: inline-grid; grid-auto-flow: column; gap: 4px; padding: 4px; background: var(--fundo); border: 1px solid var(--linha); border-radius: 10px; justify-self: start; }
+  .destino label { cursor: pointer; }
+  .destino input { position: absolute; opacity: 0; pointer-events: none; }
+  .destino span { display: block; padding: 6px 14px; border-radius: 7px; font-weight: 600; font-size: 13.5px; color: var(--cinza); }
+  .destino input:checked + span { background: var(--branco); color: var(--tinta); box-shadow: var(--sombra); }
+  .destino input:focus-visible + span { outline: 2px solid var(--verde); outline-offset: 1px; }
+  .escolha { display: grid; gap: 8px; }
+  .lista-escolha { max-height: 216px; overflow: auto; border: 1px solid var(--linha); border-radius: 10px; }
+  .lista-escolha label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid var(--linha); }
+  .lista-escolha label:last-child { border-bottom: 0; }
+  .lista-escolha label:hover { background: var(--fundo); }
+  .lista-escolha input { width: 16px; height: 16px; accent-color: var(--verde); flex: none; }
+  .lista-escolha small { color: var(--cinza); margin-left: auto; }
+  .lista-escolha .vazio { padding: 14px; }
+  .conta { font-size: 13px; color: var(--cinza); font-variant-numeric: tabular-nums; margin-right: auto; }
+  .conta.demais { color: var(--vermelho); font-weight: 700; }
+  .previa { background: #eef1f4; border-radius: 12px; padding: 16px; min-height: 150px; }
+  .previa .de { font-size: 12px; color: var(--cinza); margin-bottom: 8px; }
+  .previa .balao { background: var(--branco); border-radius: 4px 14px 14px 14px; padding: 10px 12px; box-shadow: var(--sombra); color: var(--tinta); white-space: pre-wrap; word-break: break-word; max-width: 320px; }
+  .previa .balao:empty::before { content: "A mensagem aparece aqui."; color: #9aa1af; }
+  .nota { font-size: 13px; color: var(--cinza); margin: 0; }
+  /* Gravacoes e resumos do culto */
+  .gravacao { padding: 16px 20px; border-bottom: 1px solid var(--linha); display: grid; gap: 10px; }
+  .gravacao:last-child { border-bottom: 0; }
+  .gravacao .topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .gravacao .topo strong { display: block; color: var(--tinta); }
+  .gravacao .topo small { color: var(--cinza); font-size: 12.5px; }
+  .gravacao audio { width: 100%; height: 36px; }
+  .gravacao textarea.campo { min-height: 64px; }
+  .gravacao textarea.guiao { min-height: 130px; }
+  input[type="file"].campo { padding: 7px; }
+  .linha-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+  .linha-form.tres { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+  /* Avisos e confirmacao */
+  .avisos { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 20; }
+  .aviso { background: var(--tinta); color: #fff; padding: 11px 16px; border-radius: 10px; box-shadow: 0 10px 24px rgba(16, 24, 40, .25); max-width: 360px; font-size: 14px; }
+  .aviso.erro { background: var(--vermelho); }
+  .aviso.certo { background: var(--verde-forte); }
+  dialog { border: 0; border-radius: 14px; padding: 24px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 24px 60px rgba(16, 24, 40, .3); color: var(--texto); }
+  dialog::backdrop { background: rgba(15, 35, 24, .45); }
+  dialog h2 { font-size: 17px; margin-bottom: 8px; }
+  dialog .citacao { background: var(--fundo); border-radius: 8px; padding: 10px 12px; margin: 12px 0 0; color: var(--tinta); white-space: pre-wrap; word-break: break-word; }
+  dialog .barra-accoes { justify-content: flex-end; margin-top: 18px; }
+
+  @media (max-width: 900px) {
+    .painel { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .lateral { z-index: 10; height: auto; flex-direction: row; align-items: center; padding: 8px 10px; overflow-x: auto; gap: 2px; border-right: 0; border-bottom: 1px solid var(--linha); position: static; }
+    .lateral .marca { padding: 0 8px 0 4px; } .lateral .marca span:last-child, .lateral .grupo, .lateral .conta-igreja { display: none; }
+    .topo { padding: 10px 16px; position: static; }
+    .entrada { grid-template-columns: minmax(0, 1fr); } .entrada .montra { display: none; }
+    .lateral button, .lateral a { width: auto; padding: 8px 10px; white-space: nowrap; }
+    .lateral .fundo { margin: 0 0 0 auto; border: 0; padding: 0; display: flex; }
+    .lateral .fundo span { display: none; }
+    .conteudo { padding: 20px 16px 40px; }
+    .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .duas, .linha-form, .linha-form.tres { grid-template-columns: minmax(0, 1fr); }
+    .esconder-pequeno { display: none; }
+    .tabela th, .tabela td { padding: 10px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<svg hidden>
+  <symbol id="i-semente" viewBox="0 0 24 24" fill="none"><path d="M12 22V12" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M12 13C12 7.5 7.5 4.5 3 4.5c0 5 3 8.5 9 8.5z" fill="#fff"/><path d="M12 15.5c0-4.5 3.5-7 9-7 0 4.5-3 7-9 7z" fill="#bfe6cd"/></symbol>
+  <symbol id="i-inicio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="i-mensagem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></symbol>
+  <symbol id="i-livro" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.500 3.500 5v13c3.500-.5 6.500 0 8.500 1.500 2-1.500 5-2 8.500-1.500V5C17 4.500 14 5 12 6.500z"/><path d="M12 6.500V19.500"/></symbol>
+  <symbol id="i-pessoas" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.5 3.2-5.5 6.5-5.500s6 2 6.500 5.500"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.400M18.500 14.800c1.700.8 2.800 2.600 3 5.200"/></symbol>
+  <symbol id="i-membros" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.2 7.800 8 9 4.800-1.200 8-4.500 8-9V6z"/><path d="m9 12 2.200 2.200L15.500 10"/></symbol>
+  <symbol id="i-ligacoes" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 14.500 14.500 9.500"/><path d="M11 6.500 12.800 4.700a4.600 4.600 0 0 1 6.500 6.500L17.500 13"/><path d="M13 17.500l-1.800 1.800a4.600 4.600 0 0 1-6.500-6.500L6.500 11"/></symbol>
+  <symbol id="i-telefone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.500 18h3"/></symbol>
+  <symbol id="i-sair" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l-4-4 4-4M6 12h10"/></symbol>
+  <symbol id="i-chamada" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16.5v2.700a1.800 1.800 0 0 1-2 1.800A17.500 17.500 0 0 1 3 5a1.800 1.800 0 0 1 1.800-2h2.700a1.800 1.800 0 0 1 1.800 1.500l.6 2.700a1.800 1.800 0 0 1-.5 1.700L8 10.300a14 14 0 0 0 5.700 5.700l1.400-1.400a1.800 1.800 0 0 1 1.700-.5l2.700.6a1.800 1.800 0 0 1 1.500 1.800z"/></symbol>
+</svg>
+
+<!-- Entrada -->
+<div class="entrada" id="entrada">
+  <div class="montra">
+    <div class="marca"><span class="selo"><img src="logo.svg" alt=""></span><span>Semente Universal</span></div>
+    <div>
+      <h2>A Palavra chega a qualquer telefone, mesmo sem internet.</h2>
+      <p>Registo de pessoas, SMS, chamadas faladas e Bíblia por USSD, em português, inglês, sena e ndau.</p>
+    </div>
+    <div class="provas">
+      <div><b>*198#</b>Membros</div>
+      <div><b>*199#</b>Admins</div>
+      <div><b>*0#</b>Menu falado</div>
+    </div>
+  </div>
+  <div class="lado">
+    <button type="button" class="botao-tema" data-tema-trocar aria-label="Mudar entre modo claro e escuro" title="Modo claro / escuro">
+      <svg class="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.800 9.800z"/></svg>
+      <svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+    </button>
+  <form id="formEntrar">
+    <h1>Entrar no painel</h1>
+    <p>Usa o telefone e a senha da tua igreja.</p>
+    <div class="campos-entrada">
+      <div><label class="rotulo" for="entrarTelefone">Telefone</label><input class="campo" type="tel" id="entrarTelefone" autocomplete="username" placeholder="84 000 0000" required></div>
+      <div><label class="rotulo" for="entrarSenha">Senha</label><input class="campo" type="password" id="entrarSenha" autocomplete="current-password" required></div>
+    </div>
+    <div class="erro-entrada" id="avisoEntrar" role="alert"></div>
+    <button class="botao principal" type="submit">Entrar</button>
+    <div class="rodape">Semente Universal · #Hack-Beira 2026</div>
+  </form>
+  </div>
+</div>
+
+<!-- Painel -->
+<div class="painel" id="painel" hidden>
+  <aside class="lateral">
+    <div class="marca"><span class="selo"><img src="logo.svg" alt=""></span><span>Semente Universal</span></div>
+    <button type="button" data-pagina="inicio" data-titulo="Início" aria-current="page"><svg><use href="#i-inicio"/></svg>Início</button>
+    <div class="grupo">Comunicação</div>
+    <button type="button" data-pagina="mensagens" data-titulo="Mensagens"><svg><use href="#i-mensagem"/></svg>Mensagens</button>
+    <button type="button" data-pagina="chamadas" data-titulo="Chamadas"><svg><use href="#i-chamada"/></svg>Chamadas</button>
+    <button type="button" data-pagina="culto" data-titulo="Pregações"><svg><use href="#i-audio"/></svg>Pregações</button>
+    <div class="grupo">Pessoas</div>
+    <button type="button" data-pagina="pessoas" data-titulo="Membros"><svg><use href="#i-pessoas"/></svg>Membros</button>
+    <button type="button" data-pagina="leitura" data-titulo="Leitura bíblica"><svg><use href="#i-livro"/></svg>Leitura bíblica</button>
+    <button type="button" data-pagina="membros" data-titulo="Admins"><svg><use href="#i-membros"/></svg>Admins</button>
+    <div class="grupo">Sistema</div>
+    <button type="button" data-pagina="igrejas" data-titulo="Igrejas" id="navIgrejas" hidden><svg><use href="#i-inicio"/></svg>Igrejas</button>
+    <button type="button" data-pagina="ligacoes" data-titulo="Integrações"><svg><use href="#i-ligacoes"/></svg>Integrações</button>
+    <div class="fundo">
+      <a href="/simulador/" target="_blank" rel="noopener"><svg><use href="#i-telefone"/></svg><span>Abrir telefone</span></a>
+      <button type="button" id="btnSair"><svg><use href="#i-sair"/></svg><span>Sair</span></button>
+      <div class="conta-igreja"><span class="iniciais" id="iniciaisIgreja"></span><div style="min-width:0"><strong id="nomeIgreja"></strong><small id="papelIgreja"></small></div></div>
+    </div>
+  </aside>
+
+  <div class="area">
+  <div class="topo">
+    <div class="migalhas"><span>Painel</span><span>/</span><b id="tituloPagina">Início</b></div>
+    <span class="lado-topo">
+      <span class="data" id="dataTopo"></span>
+      <button type="button" class="botao-tema" data-tema-trocar aria-label="Mudar entre modo claro e escuro" title="Modo claro / escuro">
+      <svg class="lua" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.800 9.800z"/></svg>
+      <svg class="sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/></svg>
+    </button>
+    </span>
+  </div>
+  <main class="conteudo">
+    <!-- Inicio -->
+    <section id="inicio">
+      <div class="cabeca">
+        <div><h1 id="boasVindas">Bem-vindos</h1><p id="hoje">O resumo do que a igreja enviou e de quem está a receber.</p></div>
+        <div class="barra-accoes">
+          <button class="botao secundario" type="button" id="btnPalavraInicio">Enviar a Palavra de hoje</button>
+          <button class="botao principal" type="button" id="btnEscreverInicio"><svg><use href="#i-mensagem"/></svg>Escrever mensagem para todos</button>
+        </div>
+      </div>
+      <div class="indicadores">
+        <div class="cartao indicador"><div class="linha-cima">Membros activos<span class="icone"><svg><use href="#i-pessoas"/></svg></span></div><b id="nPessoas">–</b><small>recebem a Palavra no telefone</small></div>
+        <div class="cartao indicador"><div class="linha-cima">Admins<span class="icone"><svg><use href="#i-membros"/></svg></span></div><b id="nMembros">–</b><small>registam pessoas pelo *199#</small></div>
+        <div class="cartao indicador"><div class="linha-cima">SMS enviados<span class="icone"><svg><use href="#i-mensagem"/></svg></span></div><b id="nSms">–</b><small>desde o início</small></div>
+        <div class="cartao indicador"><div class="linha-cima">Chamadas<span class="icone"><svg><use href="#i-chamada"/></svg></span></div><b id="nChamadas">–</b><small>desde o início</small></div>
+      </div>
+      <div class="grelha duas" style="margin-bottom:16px">
+        <div class="cartao">
+          <header><h2>Actividade dos últimos 7 dias</h2><div class="legenda"><span><i></i>SMS</span><span><i></i>Chamadas</span></div></header>
+          <div class="corpo"><div class="barras" id="barras"></div></div>
+        </div>
+        <div class="cartao">
+          <header><h2>Próximos envios</h2><button class="botao secundario pequeno" type="button" data-ir="chamadas">Agendar</button></header>
+          <div class="proximos" id="proximos"></div>
+        </div>
+      </div>
+      <div class="cartao">
+        <header><h2>Últimos membros registados</h2><button class="botao secundario pequeno" type="button" data-ir="pessoas">Ver todos</button></header>
+        <div class="rolar"><table class="tabela"><tbody id="ultimasPessoas"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Mensagens -->
+    <section id="mensagens" hidden>
+      <div class="cabeca"><div><h1>Mensagens</h1><p>Escreve o aviso ou a palavra da igreja: sai num SMS para todos os membros activos. <span id="notaPalavra"></span></p></div></div>
+      <div class="grelha duas">
+        <form class="cartao" id="formMensagem">
+          <header><h2>Nova mensagem</h2><span class="etiqueta simples" id="destinatarios">– pessoas</span></header>
+          <div class="corpo">
+            <div class="destino" role="radiogroup" aria-label="Para quem">
+              <label><input type="radio" name="destino" value="todos" checked><span>Todos os membros</span></label>
+              <label><input type="radio" name="destino" value="alguns"><span>Escolher membros</span></label>
+            </div>
+            <div class="escolha" id="escolha" hidden>
+              <input class="campo" type="search" id="procurarDestino" placeholder="Procurar membro" aria-label="Procurar membro">
+              <div class="lista-escolha" id="listaDestino"></div>
+            </div>
+            <textarea class="campo" id="texto" aria-label="Mensagem" placeholder="Ex.: Culto de oração hoje às 18h. Todos são bem-vindos!"></textarea>
+            <div class="barra-accoes">
+              <span class="conta" id="conta">0 / 160</span>
+              <button class="botao secundario pequeno" type="button" id="btnPalavra">Palavra de hoje</button>
+              <button class="botao secundario pequeno" type="button" id="btnHolyrics" hidden>Do Holyrics</button>
+              <button class="botao principal" type="submit" id="btnEnviar" disabled>Enviar SMS</button>
+            </div>
+            <p class="nota">Os acentos são retirados no envio. Até 160 caracteres é um SMS; uma mensagem mais longa sai em vários SMS numerados (1/3, 2/3…), sem cortar palavras.</p>
+          </div>
+        </form>
+        <div class="cartao">
+          <header><h2>Como chega ao telefone</h2></header>
+          <div class="corpo"><div class="previa"><div class="de">Semente · agora</div><div class="balao" id="previa"></div></div></div>
+        </div>
+      </div>
+      <div class="cartao" style="margin-top:16px">
+        <header><h2>Mensagens enviadas <span class="etiqueta simples" id="totalEnviadas"></span></h2>
+          <div class="barra-accoes">
+            <button class="botao secundario pequeno" type="button" id="btnVerTodas" hidden></button>
+            <button class="botao secundario pequeno" type="button" id="btnOcultar">Ocultar</button>
+          </div>
+        </header>
+        <div class="rolar" id="caixaEnviadas">
+          <table class="tabela">
+            <thead><tr><th>Quando</th><th>Mensagem</th><th>Para</th><th class="esconder-pequeno">Tipo</th><th>Estado</th></tr></thead>
+            <tbody id="listaEnviadas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pessoas -->
+    <section id="pessoas" hidden>
+      <div class="cabeca">
+        <div><h1>Membros</h1><p>Quem recebe a Palavra no telefone. Quem cancelou o serviço continua na lista, mas não recebe mais nada.</p></div>
+        <div class="barra-accoes">
+          <div class="destino" role="radiogroup" aria-label="Mostrar">
+            <label><input type="radio" name="filtroEstado" value="" checked><span id="filtroTodos">Todos</span></label>
+            <label><input type="radio" name="filtroEstado" value="activo"><span id="filtroActivos">Activos</span></label>
+            <label><input type="radio" name="filtroEstado" value="inactivo"><span id="filtroSairam">Cancelaram</span></label>
+          </div>
+          <input class="campo" type="search" id="procurar" placeholder="Procurar por nome ou número" aria-label="Procurar pessoas" style="width:260px">
+        </div>
+      </div>
+      <div class="cartao rolar">
+        <table class="tabela">
+          <thead><tr><th>Pessoa</th><th class="esconder-pequeno">Idioma</th><th class="esconder-pequeno">Registada por</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="listaPessoas"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Leitura biblica: pontos, ranking e conquistas -->
+    <section id="leitura" hidden>
+      <div class="cabeca">
+        <div><h1>Leitura bíblica</h1><p>Cada capítulo lido até ao fim, no ecrã ou por chamada, vale 0,2 pontos — uma só vez por pessoa. Os pontos abrem conquistas e descobertas bíblicas.</p></div>
+        <div class="destino" role="radiogroup" aria-label="Período">
+          <label><input type="radio" name="periodoLeitura" value="dia"><span>Hoje</span></label>
+          <label><input type="radio" name="periodoLeitura" value="semana"><span>Semana</span></label>
+          <label><input type="radio" name="periodoLeitura" value="mes"><span>Mês</span></label>
+          <label><input type="radio" name="periodoLeitura" value="geral" checked><span>Geral</span></label>
+        </div>
+      </div>
+      <div class="indicadores" style="grid-template-columns:repeat(2,minmax(0,1fr));max-width:520px">
+        <div class="cartao indicador"><div class="linha-cima">Leitores</div><b id="leituraLeitores">–</b><small>com pontos neste período</small></div>
+        <div class="cartao indicador"><div class="linha-cima">Capítulos concluídos</div><b id="leituraCapitulos">–</b><small>neste período</small></div>
+      </div>
+      <div class="grelha duas">
+        <div class="grelha">
+          <div class="cartao rolar">
+            <header><h2>Ranking de leitores</h2></header>
+            <table class="tabela">
+              <thead><tr><th>#</th><th>Membro</th><th class="direita">Capítulos</th><th class="direita">Pontos</th><th class="esconder-pequeno">Conquista</th><th class="esconder-pequeno direita">Perguntas certas</th></tr></thead>
+              <tbody id="listaLeitores"></tbody>
+            </table>
+          </div>
+          <div class="cartao rolar" id="cartaoIgrejasLeitura" hidden>
+            <header><h2>Ranking por igreja</h2></header>
+            <table class="tabela">
+              <thead><tr><th>#</th><th>Igreja</th><th class="direita">Leitores</th><th class="direita">Capítulos</th><th class="direita">Pontos</th></tr></thead>
+              <tbody id="listaIgrejasLeitura"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="cartao">
+          <header><h2>Conquistas e descobertas</h2></header>
+          <div class="proximos" id="listaConquistas"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Igrejas (so o super admin) -->
+    <section id="igrejas" hidden>
+      <div class="cabeca"><div><h1>Igrejas</h1><p>As contas que entram neste painel com telefone e senha.</p></div></div>
+      <div class="grelha">
+        <form class="cartao" id="formIgreja">
+          <header><h2>Adicionar igreja</h2></header>
+          <div class="corpo linha-form">
+            <div><label class="rotulo" for="igrejaNome">Nome da igreja</label><input class="campo" type="text" id="igrejaNome" required></div>
+            <div><label class="rotulo" for="igrejaTelefone">Telefone</label><input class="campo" type="tel" id="igrejaTelefone" placeholder="84 000 0000" required></div>
+            <div><label class="rotulo" for="igrejaSenha">Senha</label><input class="campo" type="text" id="igrejaSenha" minlength="4" autocomplete="off" required></div>
+            <button class="botao principal" type="submit">Adicionar</button>
+          </div>
+        </form>
+        <div class="cartao rolar">
+          <table class="tabela">
+            <thead><tr><th>Igreja</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="listaIgrejas"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Membros -->
+    <section id="membros" hidden>
+      <div class="cabeca"><div><h1>Admins</h1><p>Quem pode registar membros pelo telefone. Não entram neste painel.</p></div></div>
+      <div class="grelha">
+        <form class="cartao" id="formMembro">
+          <header><h2>Adicionar admin</h2></header>
+          <div class="corpo linha-form">
+            <div><label class="rotulo" for="membroNome">Nome</label><input class="campo" type="text" id="membroNome" required></div>
+            <div><label class="rotulo" for="membroTelefone">Telefone</label><input class="campo" type="tel" id="membroTelefone" placeholder="84 000 0000" required></div>
+            <button class="botao principal" type="submit">Adicionar</button>
+          </div>
+        </form>
+        <div class="cartao rolar">
+          <table class="tabela">
+            <thead><tr><th>Admin</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="listaMembros"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chamadas agendadas -->
+    <section id="chamadas" hidden>
+      <div class="cabeca"><div><h1>Chamadas</h1><p>O serviço liga aos membros e fala com eles: ouvem e escolhem com as teclas.</p></div></div>
+      <div class="grelha">
+        <form class="cartao" id="formAgenda">
+          <header><h2>Agendar chamada</h2></header>
+          <div class="corpo">
+            <div class="linha-form tres">
+              <div><label class="rotulo" for="agendaQuem">Para quem</label><select class="campo" id="agendaQuem"></select></div>
+              <div><label class="rotulo" for="agendaDestino">O que ouvem</label>
+                <select class="campo" id="agendaDestino">
+                  <option value="menu">Menu falado (a pessoa escolhe)</option>
+                  <option value="versiculo">Versículo de hoje</option>
+                  <option value="resumo">Mensagem da semana</option>
+                  <option value="quiz">Desafio bíblico</option>
+                  <option value="biblia">Bíblia</option>
+                </select>
+              </div>
+              <div><label class="rotulo" for="agendaQuando">Quando (vazio = agora)</label><input class="campo" type="datetime-local" id="agendaQuando"></div>
+              <div><label class="rotulo" for="agendaRepetir">Repetir</label>
+                <select class="campo" id="agendaRepetir">
+                  <option value="nunca">Não repetir</option>
+                  <option value="diario">Todos os dias</option>
+                  <option value="semanal">Todas as semanas</option>
+                </select>
+              </div>
+            </div>
+            <div class="escolha" id="agendaEscolha" hidden>
+              <div class="lista-escolha" id="agendaLista"></div>
+            </div>
+            <div class="barra-accoes"><button class="botao principal" type="submit">Agendar</button><span class="nota" id="notaAgenda"></span></div>
+          </div>
+        </form>
+        <div class="cartao rolar">
+          <table class="tabela">
+            <thead><tr><th>Quando</th><th>O que ouvem</th><th>Para quem</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="listaAgenda"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Audios e resumos do culto -->
+    <section id="culto" hidden>
+      <div class="cabeca"><div><h1>Pregações: áudios e resumos</h1><p>Carrega a gravação da pregação ou escreve o resumo. Depois, o serviço liga aos membros para ouvirem, ou envia o resumo por SMS. Os avisos da igreja e a Palavra do dia saem em Mensagens.</p></div></div>
+      <div class="grelha duas">
+        <div class="grelha">
+          <form class="cartao" id="formAudio">
+            <header><h2>Carregar gravação</h2></header>
+            <div class="corpo">
+              <div><label class="rotulo" for="audioTitulo">Título</label><input class="campo" type="text" id="audioTitulo" maxlength="150" placeholder="Ex.: Pregação de domingo – A fé que move montanhas" required></div>
+              <div class="linha-form tres">
+                <div><label class="rotulo" for="audioTipo">Tipo</label>
+                  <select class="campo" id="audioTipo">
+                    <option value="pregacao">Pregação</option>
+                    <option value="outro">Aviso ou mensagem</option>
+                    <option value="cantico">Cântico</option>
+                  </select>
+                </div>
+                <div><label class="rotulo" for="audioFicheiro">Gravação (MP3 ou WAV)</label><input class="campo" type="file" id="audioFicheiro" accept=".mp3,.wav,.m4a,.ogg,.aac,audio/*" required></div>
+              </div>
+              <div class="barra-accoes"><button class="botao principal" type="submit" id="btnCarregarAudio">Carregar</button><span class="nota">Até 25 MB. Gravações curtas (1 a 3 minutos) são ouvidas até ao fim.</span></div>
+            </div>
+          </form>
+          <div class="cartao">
+            <header><h2>Gravações</h2><span class="etiqueta simples" id="totalAudios">–</span></header>
+            <div id="listaAudios"></div>
+          </div>
+        </div>
+        <div class="grelha">
+          <form class="cartao" id="formResumo">
+            <header><h2>Novo resumo da pregação</h2></header>
+            <div class="corpo">
+              <div><label class="rotulo" for="resumoNotas">Notas da pregação</label><textarea class="campo" id="resumoNotas" placeholder="Tema, versículos, pontos principais da pregação…"></textarea></div>
+              <div class="barra-accoes">
+                <button class="botao principal" type="submit" id="btnGerarResumo">Gerar resumo</button>
+                <button class="botao secundario" type="button" id="btnResumoMao">Escrever à mão</button>
+              </div>
+              <p class="nota" id="notaResumo"></p>
+            </div>
+          </form>
+          <div class="cartao">
+            <header><h2>Resumos</h2><span class="etiqueta simples" id="totalResumos">–</span></header>
+            <div id="listaResumos"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Integracoes -->
+    <section id="ligacoes" hidden>
+      <div class="cabeca"><div><h1>Integrações</h1><p>Liga o painel aos programas que a igreja já usa.</p></div></div>
+      <form class="cartao" id="formHolyrics" style="max-width:560px">
+        <header><h2>Holyrics</h2><span class="etiqueta" id="estadoHolyrics">Desligado</span></header>
+        <div class="corpo">
+          <p class="nota">Envia por SMS o versículo ou o título que está a ser projectado no culto. No Holyrics, activa o API Server e cria um token.</p>
+          <div><label class="rotulo" for="holyricsUrl">Endereço</label><input class="campo" type="url" id="holyricsUrl" placeholder="http://192.168.1.10:8091"></div>
+          <div><label class="rotulo" for="holyricsToken">Token</label><input class="campo" type="password" id="holyricsToken" autocomplete="off"></div>
+          <div class="barra-accoes" style="justify-content:flex-end"><button class="botao principal" type="submit">Guardar e testar</button></div>
+        </div>
+      </form>
+    </section>
+  </main>
+  </div>
+</div>
+
+<dialog id="confirmar">
+  <h2 id="confirmarTitulo"></h2>
+  <div id="confirmarTexto"></div>
+  <div class="citacao" id="confirmarCitacao" hidden></div>
+  <form method="dialog" class="barra-accoes">
+    <button class="botao secundario" value="nao">Cancelar</button>
+    <button class="botao principal" value="sim" id="confirmarSim">Confirmar</button>
+  </form>
+</dialog>
+<div class="avisos" id="avisos" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const seguro = (texto) => String(texto ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // Um acento faz o SMS caber so 70 caracteres: tiram-se antes de enviar
+  const semAcentos = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '');
+  const iniciais = (nome) => String(nome || '?').trim().split(/\s+/).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase();
+  const IDIOMAS = { pt: 'Português', en: 'English', sena: 'Sena', ndau: 'Ndau' };
+
+  let passe = sessionStorage.getItem('semente-passe') || ''; // recebido ao entrar com telefone e senha
+  let pessoas = [];
+  let pessoasActivas = 0;
+  let temIa = false; // ha chave da IA no servidor (gerar e traduzir resumos)?
+  let temAgente = false; // ha um agente de voz configurado para chamadas verdadeiras?
+
+  async function api(metodo, rota, corpo) {
+    const resposta = await fetch('/api' + rota, {
+      method: metodo,
+      headers: { ...(passe ? { 'x-passe': passe } : {}), ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+    const dados = await resposta.json().catch(() => ({ ok: false, erro: 'Resposta inesperada do servidor' }));
+    if (!dados.ok) throw Object.assign(new Error(dados.erro || 'Erro'), { estado: resposta.status });
+    return dados.dados;
+  }
+
+  function avisar(texto, tipo = '') {
+    const aviso = document.createElement('div');
+    aviso.className = 'aviso ' + tipo;
+    aviso.textContent = texto;
+    $('avisos').append(aviso);
+    setTimeout(() => aviso.remove(), tipo === 'erro' ? 7000 : 4000);
+  }
+
+  function confirmar(titulo, texto, citacao, botao = 'Confirmar') {
+    $('confirmarTitulo').textContent = titulo;
+    $('confirmarTexto').textContent = texto;
+    $('confirmarCitacao').hidden = !citacao;
+    $('confirmarCitacao').textContent = citacao || '';
+    $('confirmarSim').textContent = botao;
+    $('confirmar').returnValue = 'nao';
+    $('confirmar').showModal();
+    return new Promise((resolver) => $('confirmar').addEventListener('close', () => resolver($('confirmar').returnValue === 'sim'), { once: true }));
+  }
+
+  // ------------------------------------------------------------ Entrar e sair
+  // Com telefone e senha pede um passe novo; sem eles, aproveita o passe guardado (pagina recarregada)
+  async function entrar(telefone, senha) {
+    try {
+      if (telefone) passe = (await api('POST', '/entrar', { telefone, senha })).passe;
+      await carregarNumeros();
+    } catch (erro) {
+      passe = '';
+      sessionStorage.removeItem('semente-passe');
+      delete document.documentElement.dataset.sessao; // o passe ja nao vale: volta ao ecra de entrada
+      if (!telefone) return '';
+      return erro.estado === 401 ? 'Telefone ou senha errados.' : erro.estado === 429 ? erro.message : 'Sem ligação ao servidor.';
+    }
+    sessionStorage.setItem('semente-passe', passe);
+    $('entrada').hidden = true;
+    $('painel').hidden = false;
+    // (o tema e trocado pelos botoes com data-tema-trocar, mais abaixo)
+    $('dataTopo').textContent = new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    carregarActividade().catch(() => {});
+    carregarPessoas().catch((erro) => avisar(erro.message, 'erro'));
+    carregarMembros().catch((erro) => avisar(erro.message, 'erro'));
+    carregarEnviadas().catch((erro) => avisar(erro.message, 'erro'));
+    recarregarCulto();
+    return '';
+  }
+
+  $('formEntrar').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    passe = '';
+    $('avisoEntrar').textContent = await entrar($('entrarTelefone').value.trim(), $('entrarSenha').value);
+    if ($('avisoEntrar').textContent) { $('entrarSenha').value = ''; $('entrarSenha').focus(); }
+  });
+  $('btnSair').addEventListener('click', () => { sessionStorage.removeItem('semente-passe'); location.reload(); });
+
+  // ----------------------------------------------------------------- Paginas
+  function irPara(pagina) {
+    for (const botao of document.querySelectorAll('.lateral button[data-pagina]')) {
+      const escolhida = botao.dataset.pagina === pagina;
+      if (escolhida) botao.setAttribute('aria-current', 'page'); else botao.removeAttribute('aria-current');
+      $(botao.dataset.pagina).hidden = !escolhida;
+      if (escolhida) $('tituloPagina').textContent = botao.dataset.titulo;
+    }
+    scrollTo(0, 0);
+  }
+  document.addEventListener('click', (evento) => {
+    const alvo = evento.target.closest('[data-pagina], [data-ir]');
+    if (alvo) irPara(alvo.dataset.pagina || alvo.dataset.ir);
+  });
+
+  // ------------------------------------------------------------------- Dados
+  async function carregarNumeros() {
+    const numeros = await api('GET', '/resumo');
+    pessoasActivas = Number(numeros.pessoas);
+    temAgente = Boolean(numeros.agente);
+    temIa = Boolean(numeros.ia);
+    // Sem a chave da IA no servidor, o resumo escreve-se a mao
+    $('btnGerarResumo').hidden = !numeros.ia;
+    $('btnResumoMao').className = numeros.ia ? 'botao secundario' : 'botao principal';
+    $('notaResumo').textContent = numeros.ia
+      ? 'A partir das notas é escrito um SMS e um texto de cerca de um minuto para a chamada. Fica em rascunho: nada sai sem alguém da igreja ler e aprovar.'
+      : 'Escreve o SMS e o texto que se ouve na chamada. Fica em rascunho até alguém da igreja aprovar. (A escrita automática a partir das notas fica disponível quando a chave ANTHROPIC_CHAVE estiver no servidor.)';
+    $('boasVindas').textContent = numeros.igreja ? `Bem-vindos, ${numeros.igreja}` : 'Bem-vindos';
+    $('nomeIgreja').textContent = numeros.igreja || 'Equipa';
+    $('iniciaisIgreja').textContent = iniciais((numeros.igreja || 'Equipa').replace(/^Igreja /, ''));
+    $('papelIgreja').textContent = numeros.super ? 'Super admin · vê todas as igrejas' : 'Igreja';
+    palavraHora = numeros.palavraHora || '';
+    desenharProximos();
+    $('navIgrejas').hidden = !numeros.super;
+    $('notaAgenda').textContent = `Quem atende não volta a ser chamado. Quem não atende recebe uma segunda chamada ${numeros.chamadaRepetirMin} min depois; se também não atender, não ligamos mais nesse dia.`;
+    $('notaPalavra').textContent = numeros.palavraHora ? `A Palavra de hoje sai sozinha todos os dias às ${numeros.palavraHora}.` : '';
+    if (numeros.super) carregarIgrejas().catch((erro) => avisar(erro.message, 'erro'));
+    $('nPessoas').textContent = numeros.pessoas;
+    $('nMembros').textContent = numeros.membros;
+    $('nSms').textContent = numeros.sms;
+    $('nChamadas').textContent = numeros.chamadas;
+    contar();
+  }
+
+  const celulaPessoa = (p) => `<div class="pessoa"><span class="iniciais">${seguro(iniciais(p.nome))}</span><div><strong>${seguro(p.nome)}</strong><small class="numero">${seguro(p.telefone)}</small></div></div>`;
+  const etiquetaEstado = (activo) => `<span class="etiqueta ${activo ? 'activo' : 'fora'}">${activo ? 'Activo' : 'Cancelou'}</span>`;
+  const quemRegistou = (p) => p.registado_por_nome || (p.origem === 'proprio' ? 'Entrou sozinha' : '–');
+
+  function desenharPessoas() {
+    const termo = semAcentos($('procurar').value.trim().toLowerCase());
+    const estado = document.querySelector('input[name="filtroEstado"]:checked').value;
+    const lista = pessoas.filter((p) => (!estado || p.estado === estado) && (!termo || semAcentos(`${p.nome} ${p.telefone}`.toLowerCase()).includes(termo)));
+    const sairam = pessoas.filter((p) => p.estado !== 'activo').length;
+    $('filtroTodos').textContent = `Todos (${pessoas.length})`;
+    $('filtroActivos').textContent = `Activos (${pessoas.length - sairam})`;
+    $('filtroSairam').textContent = `Cancelaram (${sairam})`;
+    $('listaPessoas').innerHTML = lista.length
+      ? lista.map((p) => `<tr>
+          <td>${celulaPessoa(p)}</td>
+          <td class="esconder-pequeno">${p.idioma ? `<span class="etiqueta simples">${IDIOMAS[p.idioma] || seguro(p.idioma)}</span>` : '–'}</td>
+          <td class="esconder-pequeno">${seguro(quemRegistou(p))}</td>
+          <td>${etiquetaEstado(p.estado === 'activo')}${p.estado !== 'activo' && p.saiu_em ? `<small class="numero" style="display:block;color:var(--cinza);margin-top:2px">em ${new Date(p.saiu_em).toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' })}</small>` : ''}</td>
+          <td class="direita">${p.estado !== 'activo' ? '<small style="color:var(--cinza)">Não recebe envios</small>' : ''}${p.estado === 'activo' && p.aceita_resumos === 0 ? '<small style="color:var(--cinza)">Sem resumos</small> ' : ''}${p.estado === 'activo' ? `<button class="botao secundario pequeno" type="button" data-sms="${p.id}">SMS</button> ` : ''}${temAgente && p.estado === 'activo' && p.aceita_chamadas ? `<button class="botao secundario pequeno" type="button" data-ligar="${p.id}" data-nome="${seguro(p.nome)}">Ligar</button>` : ''}</td></tr>`).join('')
+      : `<tr><td colspan="5" class="vazio">${pessoas.length ? 'Nenhum membro com esse nome ou número.' : 'Ainda não há membros registados.'}</td></tr>`;
+
+    $('ultimasPessoas').innerHTML = pessoas.length
+      ? pessoas.slice(0, 5).map((p) => `<tr><td>${celulaPessoa(p)}</td>
+          <td class="esconder-pequeno">${seguro(quemRegistou(p))}</td>
+          <td class="direita">${etiquetaEstado(p.estado === 'activo')}</td></tr>`).join('')
+      : '<tr><td class="vazio">Ainda não há membros registados.</td></tr>';
+  }
+
+  async function carregarPessoas() {
+    pessoas = await api('GET', '/contactos');
+    desenharPessoas();
+    desenharDestino();
+    desenharQuemAgenda();
+    contar();
+    carregarAgenda().catch((erro) => avisar(erro.message, 'erro'));
+  }
+  $('procurar').addEventListener('input', desenharPessoas);
+  for (const radio of document.querySelectorAll('input[name="filtroEstado"]')) radio.addEventListener('change', desenharPessoas);
+
+  // Chamada verdadeira: o agente de voz liga para a pessoa e transmite o ultimo resumo aprovado
+  $('listaPessoas').addEventListener('click', async (evento) => {
+    const sms = evento.target.closest('button[data-sms]');
+    if (sms) return escreverPara(Number(sms.dataset.sms));
+    const botao = evento.target.closest('button[data-ligar]');
+    if (!botao) return;
+    if (!(await confirmar(`Ligar para ${botao.dataset.nome}?`, 'É uma chamada verdadeira, feita pelo agente de voz.', '', 'Ligar agora'))) return;
+    botao.disabled = true;
+    try {
+      await api('POST', '/agente/ligar', { contacto_id: Number(botao.dataset.ligar) });
+      avisar(`A ligar para ${botao.dataset.nome}...`, 'certo');
+      carregarNumeros();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+    botao.disabled = false;
+  });
+
+  async function carregarMembros() {
+    const membros = await api('GET', '/membros');
+    $('listaMembros').innerHTML = membros.length
+      ? membros.map((m) => `<tr>
+          <td>${celulaPessoa(m)}</td>
+          <td><span class="etiqueta ${m.activo ? 'activo' : ''}">${m.activo ? 'Activo' : 'Desactivado'}</span></td>
+          <td class="direita"><button class="botao secundario pequeno" type="button" data-id="${m.id}" data-activo="${m.activo ? 1 : 0}">${m.activo ? 'Desactivar' : 'Activar'}</button></td></tr>`).join('')
+      : '<tr><td colspan="3" class="vazio">Ainda não há admins.</td></tr>';
+  }
+
+  $('listaMembros').addEventListener('click', async (evento) => {
+    const botao = evento.target.closest('button[data-id]');
+    if (!botao) return;
+    try {
+      await api('PATCH', `/membros/${botao.dataset.id}`, { activo: botao.dataset.activo !== '1' });
+      carregarMembros();
+      carregarNumeros();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  $('formMembro').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    try {
+      await api('POST', '/membros', { nome: $('membroNome').value, telefone: $('membroTelefone').value });
+      $('formMembro').reset();
+      avisar('Admin adicionado.', 'certo');
+      carregarMembros();
+      carregarNumeros();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  // ---------------------------------------------------------------- Mensagem
+  // Pagina inicial: barras de SMS e chamadas por dia, e o que esta marcado para sair a seguir
+  let palavraHora = '';
+  let agendadas = [];
+  // ---------------------------------------------------------- Leitura biblica
+  const pontosPt = (pontos) => Number(pontos).toFixed(1).replace('.', ',');
+  async function carregarLeitura() {
+    const periodo = document.querySelector('input[name="periodoLeitura"]:checked').value;
+    const dados = await api('GET', `/leitura?periodo=${periodo}`);
+    $('leituraLeitores').textContent = dados.totais.leitores;
+    $('leituraCapitulos').textContent = dados.totais.capitulos;
+    $('listaLeitores').innerHTML = dados.leitores.length
+      ? dados.leitores.map((l) => `
+        <tr>
+          <td class="numero">${l.lugar}</td>
+          <td>${celulaPessoa(l)}</td>
+          <td class="numero direita">${l.capitulos}</td>
+          <td class="numero direita"><strong style="color:var(--tinta)">${pontosPt(l.pontos)}</strong></td>
+          <td class="esconder-pequeno">${l.conquista ? `<span class="etiqueta activo">${seguro(l.conquista)}</span>` : '<span style="color:var(--cinza)">–</span>'}</td>
+          <td class="esconder-pequeno numero direita">${l.respostas.total ? `${l.respostas.certas} de ${l.respostas.total}` : '–'}</td>
+        </tr>`).join('')
+      : '<tr><td colspan="6" class="vazio">Ainda ninguém concluiu capítulos neste período.</td></tr>';
+    $('cartaoIgrejasLeitura').hidden = !dados.igrejas.length;
+    $('listaIgrejasLeitura').innerHTML = dados.igrejas.map((i, n) => `
+      <tr><td class="numero">${n + 1}</td><td><strong style="color:var(--tinta);font-weight:500">${seguro(i.nome)}</strong></td><td class="numero direita">${i.leitores}</td><td class="numero direita">${i.capitulos}</td><td class="numero direita">${pontosPt(i.pontos)}</td></tr>`).join('');
+    $('listaConquistas').innerHTML = dados.conquistas.map((c) => `
+      <div><span class="hora">${c.pontos} pts</span><div><strong style="color:var(--tinta);font-weight:500">${seguro(c.nome)}</strong><small>${seguro(c.descoberta)}</small></div></div>`).join('');
+  }
+  for (const radio of document.querySelectorAll('input[name="periodoLeitura"]')) radio.addEventListener('change', () => carregarLeitura().catch((erro) => avisar(erro.message, 'erro')));
+  document.querySelector('[data-pagina="leitura"]').addEventListener('click', () => carregarLeitura().catch((erro) => avisar(erro.message, 'erro')));
+
+  async function carregarActividade() {
+    const dados = await api('GET', '/actividade');
+    const dias = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); return d; });
+    const chave = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const maximo = Math.max(1, ...dias.map((d) => Math.max(dados.sms[chave(d)] || 0, dados.chamadas[chave(d)] || 0)));
+    $('barras').innerHTML = dias.map((d, i) => {
+      const sms = dados.sms[chave(d)] || 0;
+      const chamadas = dados.chamadas[chave(d)] || 0;
+      return `<div class="dia" title="${sms} SMS, ${chamadas} chamadas"><div class="colunas"><i style="height:${(sms / maximo) * 100}%"></i><i style="height:${(chamadas / maximo) * 100}%"></i></div><span class="${i === 6 ? 'hoje' : ''}">${i === 6 ? 'Hoje' : d.toLocaleDateString('pt-PT', { weekday: 'short' }).replace('.', '')}</span></div>`;
+    }).join('');
+  }
+  function desenharProximos() {
+    const linhas = [];
+    if (palavraHora) linhas.push(`<div><span class="hora">${palavraHora}</span><div>Palavra de hoje<small>SMS automático, todos os dias</small></div></div>`);
+    for (const a of agendadas.filter((a) => a.estado === 'pendente').reverse().slice(0, 3)) {
+      const quando = new Date(a.quando);
+      linhas.push(`<div><span class="hora">${quando.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}</span><div>Chamada: ${seguro(nomeDoDestino(a.destino))}<small>${quando.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}${REPETIR[a.repetir] ? ' · ' + REPETIR[a.repetir] : ''}</small></div></div>`);
+    }
+    $('proximos').innerHTML = linhas.join('') || '<div class="vazio" style="display:block">Nada agendado.</div>';
+  }
+
+  // Chamadas agendadas: quem recebe, o que ouve e quando
+  const DESTINOS = { menu: 'Menu falado', versiculo: 'Versículo de hoje', resumo: 'Resumo da pregação', quiz: 'Desafio bíblico', biblia: 'Bíblia' };
+  const REPETIR = { diario: 'todos os dias', semanal: 'todas as semanas' };
+  const ESTADOS_AGENDA = { pendente: ['Agendada', 'simples'], feita: ['Feita', 'activo'], cancelada: ['Cancelada', 'fora'] };
+
+  // Para quem: todos, ou os membros que se marcarem na lista
+  const agendaEscolhidos = new Set();
+  const podemReceber = () => pessoas.filter((p) => p.estado === 'activo' && p.aceita_chamadas);
+  const agendaIds = () => podemReceber().filter((p) => agendaEscolhidos.has(p.id)).map((p) => p.id);
+
+  function desenharQuemAgenda() {
+    const activos = podemReceber();
+    const alguns = $('agendaQuem').value === 'alguns';
+    $('agendaQuem').innerHTML = `<option value="">Todos os membros (${activos.length})</option><option value="alguns">Escolher membros…</option>`;
+    $('agendaQuem').value = alguns ? 'alguns' : '';
+    $('agendaEscolha').hidden = !alguns;
+    $('agendaLista').innerHTML = activos.length
+      ? activos.map((p) => `<label><input type="checkbox" value="${p.id}"${agendaEscolhidos.has(p.id) ? ' checked' : ''}><strong>${seguro(p.nome)}</strong><small>${seguro(p.telefone)}</small></label>`).join('')
+      : '<div class="vazio">Nenhum membro activo que aceite chamadas.</div>';
+  }
+  $('agendaQuem').addEventListener('change', () => { $('agendaEscolha').hidden = $('agendaQuem').value !== 'alguns'; });
+  $('agendaLista').addEventListener('change', (evento) => {
+    const id = Number(evento.target.value);
+    if (evento.target.checked) agendaEscolhidos.add(id); else agendaEscolhidos.delete(id);
+  });
+
+  async function carregarAgenda() {
+    const lista = await api('GET', '/agenda');
+    agendadas = lista;
+    desenharProximos();
+    const nomeDe = (ids) => {
+      const escolhidas = JSON.parse(ids).map((id) => pessoas.find((p) => p.id === id)).filter(Boolean);
+      return escolhidas.length === 1 ? seguro(escolhidas[0].nome) : emPalavras(JSON.parse(ids).length);
+    };
+    $('listaAgenda').innerHTML = lista.length
+      ? lista.map((a) => `<tr>
+          <td class="numero" style="white-space:nowrap">${seguro(new Date(a.quando).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td>
+          <td>${seguro(nomeDoDestino(a.destino))}${REPETIR[a.repetir] ? ` <span class="etiqueta simples">${REPETIR[a.repetir]}</span>` : ''}</td>
+          <td>${a.contacto_ids ? nomeDe(a.contacto_ids) : 'Todos os membros'}${a.total !== null ? ` · ${a.atenderam} de ${a.total} atenderam` : ''}${a.segundas ? ` · ${a.segundas} repetida(s)` : a.estado === 'feita' && !a.segunda_feita && a.total ? ' · 2.ª volta a caminho' : ''}</td>
+          <td><span class="etiqueta ${ESTADOS_AGENDA[a.estado][1]}">${ESTADOS_AGENDA[a.estado][0]}</span></td>
+          <td class="direita">${a.estado === 'pendente' ? `<button class="botao secundario pequeno" type="button" data-cancelar="${a.id}">Cancelar</button>` : ''}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="vazio">Ainda não há chamadas agendadas.</td></tr>';
+  }
+
+  $('formAgenda').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const alguns = $('agendaQuem').value === 'alguns';
+    const ids = agendaIds();
+    const quando = $('agendaQuando').value;
+    if (alguns && ids.length === 0) return avisar('Marca pelo menos um membro na lista.', 'erro');
+    if (quando && new Date(quando) < new Date()) return avisar('Essa hora já passou. Deixa vazio para ligar agora.', 'erro');
+    const nome = alguns ? emPalavras(ids.length) : 'todos os membros';
+    const hora = quando ? `em ${new Date(quando).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : 'agora';
+    if (!(await confirmar(`Ligar ${hora}?`, `O serviço vai ligar para ${nome}.`, nomeDoDestino($('agendaDestino').value), quando ? 'Agendar' : 'Ligar agora'))) return;
+    try {
+      await api('POST', '/agenda', { destino: $('agendaDestino').value, quando, repetir: $('agendaRepetir').value, ...(alguns ? { contacto_ids: ids } : {}) });
+      avisar(quando ? 'Chamada agendada.' : 'Chamadas a caminho.', 'certo');
+      $('agendaQuando').value = '';
+      setTimeout(() => { carregarAgenda(); carregarNumeros(); }, 1500);
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+  $('listaAgenda').addEventListener('click', async (evento) => {
+    const botao = evento.target.closest('button[data-cancelar]');
+    if (!botao) return;
+    try {
+      await api('DELETE', `/agenda/${botao.dataset.cancelar}`);
+      carregarAgenda();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  // ------------------------------------------------- Audios e resumos do culto
+  let gravacoes = [];
+  let resumos = [];
+  const TIPOS_AUDIO = { pregacao: 'Pregação', cantico: 'Cântico', outro: 'Aviso ou mensagem' };
+  const diaCurto = (data) => new Date(data).toLocaleDateString('pt-PT', { day: '2-digit', month: 'long', year: 'numeric' });
+
+  // O nome de um destino de chamada, incluindo "audio:4" e "resumo:7"
+  function nomeDoDestino(destino) {
+    const [tipo, id] = String(destino || '').split(':');
+    if (tipo === 'audio' && id) { const g = gravacoes.find((a) => a.id === Number(id)); return g ? `Gravação: ${g.titulo}` : 'Gravação (apagada)'; }
+    if (tipo === 'resumo' && id) { const r = resumos.find((c) => c.id === Number(id)); return r ? `Resumo da pregação de ${diaCurto(r.dia)}` : 'Resumo da pregação'; }
+    return DESTINOS[destino] || destino;
+  }
+
+  // As gravacoes e os resumos aprovados tambem se podem escolher em "Agendar chamada"
+  function desenharDestinosDaAgenda() {
+    const escolhido = $('agendaDestino').value;
+    const prontos = resumos.filter((r) => r.estado === 'aprovado' && r.guiao);
+    $('agendaDestino').innerHTML = Object.entries({ menu: 'Menu falado (a pessoa escolhe)', versiculo: DESTINOS.versiculo, resumo: 'Resumo da pregação (o último aprovado)', quiz: DESTINOS.quiz, biblia: DESTINOS.biblia })
+      .map(([valor, nome]) => `<option value="${valor}">${nome}</option>`).join('')
+      + (gravacoes.length ? `<optgroup label="Gravações da igreja">${gravacoes.map((g) => `<option value="audio:${g.id}">${seguro(g.titulo)}</option>`).join('')}</optgroup>` : '')
+      + (prontos.length ? `<optgroup label="Resumos da pregação aprovados">${prontos.map((r) => `<option value="resumo:${r.id}">Resumo de ${diaCurto(r.dia)}</option>`).join('')}</optgroup>` : '');
+    if ([...$('agendaDestino').options].some((opcao) => opcao.value === escolhido)) $('agendaDestino').value = escolhido;
+  }
+
+  function desenharAudios() {
+    $('totalAudios').textContent = gravacoes.length === 1 ? '1 gravação' : `${gravacoes.length} gravações`;
+    $('listaAudios').innerHTML = gravacoes.length
+      ? gravacoes.map((g) => `<div class="gravacao">
+          <div class="topo">
+            <div><strong>${seguro(g.titulo)}</strong><small>${TIPOS_AUDIO[g.tipo] || 'Gravação'} · ${diaCurto(g.criado_em)} · ${g.ouviram ? `${g.ouviram} ${g.ouviram === 1 ? 'pessoa ouviu' : 'pessoas ouviram'}` : 'ainda ninguém ouviu'}</small></div>
+            <div class="barra-accoes">
+              <button class="botao principal pequeno" type="button" data-ligar-audio="${g.id}">Ligar a todos</button>
+              <button class="botao secundario pequeno" type="button" data-apagar-audio="${g.id}">Apagar</button>
+            </div>
+          </div>
+          <audio controls preload="none" src="${seguro(g.url)}"></audio>
+          ${/\.(mp3|wav)$/i.test(g.ficheiro) ? '' : '<p class="nota">Este formato toca no telefone de demonstração. Para chamadas verdadeiras, carrega a gravação em MP3 ou WAV.</p>'}
+        </div>`).join('')
+      : '<div class="vazio">Ainda não há gravações. Carrega a primeira em cima.</div>';
+  }
+
+  function desenharResumos() {
+    $('totalResumos').textContent = resumos.length === 1 ? '1 resumo' : `${resumos.length} resumos`;
+    $('listaResumos').innerHTML = resumos.length
+      ? resumos.map((r) => {
+          const aprovado = r.estado === 'aprovado';
+          return `<div class="gravacao" data-resumo="${r.id}">
+          <div class="topo">
+            <div><strong>${r.origem_id ? 'Tradução · ' : ''}Pregação de ${diaCurto(r.dia)}</strong><small>${IDIOMAS[r.idioma] || seguro(r.idioma)}${r.origem_id ? ' · rascunho feito pela IA: pede a um falante para rever antes de aprovar' : ''}</small></div>
+            <span class="etiqueta ${aprovado ? 'activo' : 'simples'}">${aprovado ? 'Aprovado' : 'Rascunho'}</span>
+          </div>
+          <div><label class="rotulo">SMS <span class="conta" data-conta></span></label><textarea class="campo" data-campo="sms" maxlength="600"${aprovado ? ' readonly' : ''}>${seguro(r.sms || '')}</textarea></div>
+          <div><label class="rotulo">Texto que se ouve na chamada</label><textarea class="campo guiao" data-campo="guiao"${aprovado ? ' readonly' : ''}>${seguro(r.guiao || '')}</textarea></div>
+          <div class="barra-accoes">
+            ${aprovado
+              ? `${r.sms && !r.origem_id ? '<button class="botao principal pequeno" type="button" data-accao="sms">Enviar SMS a todos</button>' : ''}
+                 ${r.guiao && !r.origem_id ? '<button class="botao principal pequeno" type="button" data-accao="ligar">Ligar a todos</button>' : ''}
+                 ${!r.origem_id && temIa && resumos.filter((t) => t.origem_id === r.id).length < 3 ? '<button class="botao secundario pequeno" type="button" data-accao="traduzir">Traduzir (inglês, sena, ndau)</button>' : ''}
+                 <button class="botao secundario pequeno" type="button" data-accao="rascunho">Corrigir</button>`
+              : `<button class="botao principal pequeno" type="button" data-accao="aprovar">Guardar e aprovar</button>
+                 <button class="botao secundario pequeno" type="button" data-accao="guardar">Guardar rascunho</button>`}
+            <button class="botao secundario pequeno" type="button" data-accao="apagar">Apagar</button>
+          </div>
+        </div>`;
+        }).join('')
+      : '<div class="vazio">Ainda não há resumos. Escreve as notas da pregação em cima.</div>';
+    for (const campo of $('listaResumos').querySelectorAll('textarea[data-campo="sms"]')) contarSmsDoResumo(campo);
+  }
+  function contarSmsDoResumo(campo) {
+    campo.closest('.gravacao').querySelector('[data-conta]').textContent = textoDaConta(semAcentos(campo.value).length);
+  }
+
+  async function carregarCulto() {
+    [gravacoes, resumos] = await Promise.all([api('GET', '/audios'), api('GET', '/conteudos?tipo=resumo')]);
+    desenharAudios();
+    desenharResumos();
+    desenharDestinosDaAgenda();
+  }
+  const recarregarCulto = () => carregarCulto().then(() => carregarAgenda()).catch((erro) => avisar(erro.message, 'erro'));
+
+  // Carregar uma gravacao (o ficheiro segue como formulario, nao como JSON)
+  $('formAudio').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const ficheiro = $('audioFicheiro').files[0];
+    if (!ficheiro) return avisar('Escolhe a gravação.', 'erro');
+    if (ficheiro.size > 25 * 1024 * 1024) return avisar('A gravação passa dos 25 MB.', 'erro');
+    const corpo = new FormData();
+    corpo.append('titulo', $('audioTitulo').value.trim());
+    corpo.append('tipo', $('audioTipo').value);
+    corpo.append('ficheiro', ficheiro);
+    $('btnCarregarAudio').disabled = true;
+    $('btnCarregarAudio').textContent = 'A carregar…';
+    try {
+      const resposta = await fetch('/api/audios', { method: 'POST', headers: { 'x-passe': passe }, body: corpo });
+      const dados = await resposta.json().catch(() => ({ ok: false, erro: 'Resposta inesperada do servidor' }));
+      if (!dados.ok) throw new Error(dados.erro || 'Erro');
+      avisar('Gravação carregada.', 'certo');
+      $('formAudio').reset();
+      await recarregarCulto();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+    $('btnCarregarAudio').disabled = false;
+    $('btnCarregarAudio').textContent = 'Carregar';
+  });
+
+  const notaDaFila = () => `As chamadas saem em fila. Quem atende ouve e não volta a ser chamado; quem não atende vai para o fim da fila e recebe mais uma chamada, só uma.`;
+
+  $('listaAudios').addEventListener('click', async (evento) => {
+    const ligar = evento.target.closest('button[data-ligar-audio]');
+    const apagar = evento.target.closest('button[data-apagar-audio]');
+    const gravacao = gravacoes.find((g) => g.id === Number((ligar || apagar || { dataset: {} }).dataset[ligar ? 'ligarAudio' : 'apagarAudio']));
+    if (!gravacao) return;
+    try {
+      if (ligar) {
+        if (!(await confirmar('Ligar a todos os membros?', notaDaFila(), gravacao.titulo, 'Ligar agora'))) return;
+        await api('POST', '/agenda', { destino: `audio:${gravacao.id}` });
+        avisar('Chamadas a caminho. Acompanha em Chamadas.', 'certo');
+        setTimeout(() => { recarregarCulto(); carregarNumeros(); }, 1500);
+      } else {
+        if (!(await confirmar('Apagar esta gravação?', 'Deixa de poder ser tocada nas chamadas. As chamadas agendadas com ela são canceladas.', gravacao.titulo, 'Apagar'))) return;
+        await api('DELETE', `/audios/${gravacao.id}`);
+        avisar('Gravação apagada.', 'certo');
+        recarregarCulto();
+      }
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  // Resumos: gerar a partir das notas, ou comecar um rascunho vazio para escrever a mao
+  $('formResumo').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const notas = $('resumoNotas').value.trim();
+    if (notas.length < 20) return avisar('Escreve as notas da pregação (pelo menos uma frase).', 'erro');
+    $('btnGerarResumo').disabled = true;
+    $('btnGerarResumo').textContent = 'A escrever…';
+    try {
+      await api('POST', '/conteudos/resumo', { notas });
+      avisar('Resumo em rascunho. Lê, corrige e aprova.', 'certo');
+      $('resumoNotas').value = '';
+      await recarregarCulto();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+    $('btnGerarResumo').disabled = false;
+    $('btnGerarResumo').textContent = 'Gerar resumo';
+  });
+  $('btnResumoMao').addEventListener('click', async () => {
+    const notas = $('resumoNotas').value.trim();
+    try {
+      // As notas, se as houver, ficam como ponto de partida do texto da chamada
+      await api('POST', '/conteudos/resumo', { guiao: notas || 'Escreve aqui o resumo da pregação para ser ouvido na chamada.' });
+      $('resumoNotas').value = '';
+      await recarregarCulto();
+      const campo = $('listaResumos').querySelector('textarea[data-campo="sms"]');
+      if (campo) campo.focus();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  $('listaResumos').addEventListener('input', (evento) => { if (evento.target.dataset.campo === 'sms') contarSmsDoResumo(evento.target); });
+  $('listaResumos').addEventListener('click', async (evento) => {
+    const botao = evento.target.closest('button[data-accao]');
+    if (!botao) return;
+    const cartao = botao.closest('[data-resumo]');
+    const resumo = resumos.find((r) => r.id === Number(cartao.dataset.resumo));
+    const sms = semAcentos(cartao.querySelector('[data-campo="sms"]').value.trim());
+    const guiao = cartao.querySelector('[data-campo="guiao"]').value.trim();
+    const accao = botao.dataset.accao;
+    try {
+      if (accao === 'guardar' || accao === 'aprovar') {
+        if (accao === 'aprovar' && !sms && !guiao) return avisar('Escreve o SMS ou o texto da chamada antes de aprovar.', 'erro');
+        await api('PATCH', `/conteudos/${resumo.id}`, { sms, guiao, ...(accao === 'aprovar' ? { estado: 'aprovado' } : {}) });
+        avisar(accao === 'aprovar' ? 'Resumo aprovado. Já pode ser enviado.' : 'Rascunho guardado.', 'certo');
+      } else if (accao === 'rascunho') {
+        await api('PATCH', `/conteudos/${resumo.id}`, { estado: 'rascunho' });
+      } else if (accao === 'sms') {
+        if (!(await confirmar('Enviar o resumo por SMS?', `Cada pessoa recebe-o na sua língua quando há tradução aprovada. Vai para os membros activos que querem os resumos da pregação (${pessoas.filter((p) => p.estado === 'activo' && p.aceita_resumos !== 0).length}).`, resumo.sms, 'Enviar SMS'))) return;
+        const feito = await api('POST', `/conteudos/${resumo.id}/enviar`, {});
+        const porIdioma = Object.entries(feito.idiomas).map(([idioma, n]) => `${IDIOMAS[idioma] || idioma}: ${n}`).join(', ');
+        avisar(`SMS enviado a ${feito.enviados} de ${feito.total}${porIdioma ? ` (${porIdioma})` : ''}.`, feito.falhados ? 'erro' : 'certo');
+        carregarEnviadas().catch(() => {});
+        carregarNumeros().catch(() => {});
+      } else if (accao === 'traduzir') {
+        botao.disabled = true;
+        botao.textContent = 'A traduzir…';
+        const feito = await api('POST', `/conteudos/${resumo.id}/traduzir`, {});
+        avisar(feito.criadas.length ? `Traduções em rascunho: ${feito.criadas.map((i) => IDIOMAS[i]).join(', ')}. Revê e aprova cada uma.` : 'Este resumo já tem todas as traduções.', 'certo');
+      } else if (accao === 'ligar') {
+        if (!(await confirmar('Ligar a todos os membros com este resumo?', notaDaFila(), resumo.guiao.slice(0, 220) + (resumo.guiao.length > 220 ? '…' : ''), 'Ligar agora'))) return;
+        await api('POST', '/agenda', { destino: `resumo:${resumo.id}` });
+        avisar('Chamadas a caminho. Acompanha em Chamadas.', 'certo');
+        setTimeout(() => { carregarAgenda(); carregarNumeros(); }, 1500);
+      } else if (accao === 'apagar') {
+        if (!(await confirmar('Apagar este resumo?', 'Deixa de ser ouvido nas chamadas.', resumo.sms || '', 'Apagar'))) return;
+        await api('DELETE', `/conteudos/${resumo.id}`);
+      }
+      await recarregarCulto();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  // Igrejas: so aparece ao super admin (a conta da equipa Semente)
+  async function carregarIgrejas() {
+    const lista = await api('GET', '/igrejas');
+    $('listaIgrejas').innerHTML = lista.map((i) => `<tr>
+        <td>${celulaPessoa(i)}</td>
+        <td><span class="etiqueta ${i.activo ? 'activo' : ''}">${i.super ? 'Super admin' : i.activo ? 'Activa' : 'Sem acesso'}</span></td>
+        <td class="direita">${i.super ? '' : `<button class="botao secundario pequeno" type="button" data-id="${i.id}" data-activo="${i.activo ? 1 : 0}">${i.activo ? 'Tirar acesso' : 'Dar acesso'}</button>`}</td></tr>`).join('');
+  }
+  $('listaIgrejas').addEventListener('click', async (evento) => {
+    const botao = evento.target.closest('button[data-id]');
+    if (!botao) return;
+    try {
+      await api('PATCH', `/igrejas/${botao.dataset.id}`, { activo: botao.dataset.activo !== '1' });
+      carregarIgrejas();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+  $('formIgreja').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    try {
+      await api('POST', '/igrejas', { nome: $('igrejaNome').value, telefone: $('igrejaTelefone').value, senha: $('igrejaSenha').value });
+      $('formIgreja').reset();
+      avisar('Igreja adicionada.', 'certo');
+      carregarIgrejas();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  // Historico: tudo o que o servico ja enviou por SMS (avisos, boas-vindas, versiculos pedidos)
+  const TIPOS_SMS = { broadcast: 'Aviso da igreja', resumo: 'Resumo da pregação', palavra: 'Palavra do dia', boas_vindas: 'Boas-vindas', 'boas-vindas': 'Boas-vindas', biblia: 'Bíblia', versiculo: 'Versículo', quiz: 'Desafio' };
+  const ENVIADAS_CURTAS = 5; // quantas se mostram antes de carregar em "Ver todas"
+  let enviadas = [];
+  let enviadasTodas = false;
+  let enviadasOcultas = localStorage.getItem('semente-enviadas-ocultas') === '1';
+
+  async function carregarEnviadas() {
+    enviadas = await api('GET', '/sms');
+    desenharEnviadas();
+  }
+
+  function desenharEnviadas() {
+    const visiveis = enviadasTodas ? enviadas : enviadas.slice(0, ENVIADAS_CURTAS);
+    $('totalEnviadas').textContent = enviadas.length ? `${enviadas.length}${enviadas.length === 100 ? '+' : ''}` : '';
+    $('caixaEnviadas').hidden = enviadasOcultas;
+    $('btnOcultar').textContent = enviadasOcultas ? 'Mostrar' : 'Ocultar';
+    $('btnVerTodas').hidden = enviadasOcultas || enviadas.length <= ENVIADAS_CURTAS;
+    $('btnVerTodas').textContent = enviadasTodas ? 'Ver menos' : 'Ver todas';
+    $('listaEnviadas').innerHTML = visiveis.length
+      ? visiveis.map((m) => `<tr>
+          <td class="numero" style="white-space:nowrap">${seguro(new Date(m.enviado_em).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</td>
+          <td><button type="button" class="msg-curta" title="Ver a mensagem inteira" aria-expanded="false">${seguro(m.mensagem)}</button></td>
+          <td style="white-space:nowrap">${m.total === 1 ? seguro(m.nome) : emPalavras(m.total)}</td>
+          <td class="esconder-pequeno"><span class="etiqueta simples">${seguro(TIPOS_SMS[m.tipo] || m.tipo)}</span></td>
+          <td><span class="etiqueta ${m.enviados === m.total ? 'activo' : 'fora'}">${m.enviados === m.total ? 'Enviada' : m.enviados ? `${m.enviados} de ${m.total}` : 'Falhou'}</span></td></tr>`).join('')
+      : '<tr><td colspan="5" class="vazio">Ainda não foi enviada nenhuma mensagem.</td></tr>';
+  }
+  $('btnOcultar').addEventListener('click', () => {
+    enviadasOcultas = !enviadasOcultas;
+    localStorage.setItem('semente-enviadas-ocultas', enviadasOcultas ? '1' : '0');
+    desenharEnviadas();
+  });
+  $('btnVerTodas').addEventListener('click', () => { enviadasTodas = !enviadasTodas; desenharEnviadas(); });
+  // Cada mensagem ocupa uma linha; clicar nela abre ou volta a encolher o texto inteiro
+  $('listaEnviadas').addEventListener('click', (evento) => {
+    const mensagem = evento.target.closest('.msg-curta');
+    if (mensagem) mensagem.setAttribute('aria-expanded', mensagem.getAttribute('aria-expanded') !== 'true');
+  });
+
+  // Para quem: todos os membros activos, ou so os que se escolherem na lista
+  const escolhidos = new Set(); // ids dos membros escolhidos
+  const paraAlguns = () => document.querySelector('input[name="destino"]:checked').value === 'alguns';
+  const recebemSms = (p) => p.estado === 'activo';
+  const quantos = () => pessoas.filter((p) => recebemSms(p) && (!paraAlguns() || escolhidos.has(p.id))).length;
+  const emPalavras = (n) => `${n} ${n === 1 ? 'membro' : 'membros'}`;
+
+  function desenharDestino() {
+    const termo = semAcentos($('procurarDestino').value.trim().toLowerCase());
+    const lista = pessoas.filter((p) => recebemSms(p) && (!termo || semAcentos(`${p.nome} ${p.telefone}`.toLowerCase()).includes(termo)));
+    $('listaDestino').innerHTML = lista.length
+      ? lista.map((p) => `<label><input type="checkbox" value="${p.id}"${escolhidos.has(p.id) ? ' checked' : ''}><strong>${seguro(p.nome)}</strong><small>${seguro(p.telefone)}</small></label>`).join('')
+      : '<div class="vazio">Nenhum membro activo com esse nome ou número.</div>';
+  }
+  $('procurarDestino').addEventListener('input', desenharDestino);
+  $('listaDestino').addEventListener('change', (evento) => {
+    const id = Number(evento.target.value);
+    if (evento.target.checked) escolhidos.add(id); else escolhidos.delete(id);
+    contar();
+  });
+  for (const radio of document.querySelectorAll('input[name="destino"]')) {
+    radio.addEventListener('change', () => { $('escolha').hidden = !paraAlguns(); contar(); });
+  }
+
+  // Abre a mensagem ja com um membro escolhido (botao "SMS" na lista de membros)
+  function escreverPara(id) {
+    escolhidos.clear();
+    escolhidos.add(id);
+    document.querySelector('input[name="destino"][value="alguns"]').checked = true;
+    $('escolha').hidden = false;
+    $('procurarDestino').value = '';
+    desenharDestino();
+    irPara('mensagens');
+    contar();
+    $('texto').focus();
+  }
+
+  // Quantos SMS leva uma mensagem: ate 160 caracteres e um; mais longa, sai em partes numeradas de 156
+  const MAX_MENSAGEM = 600;
+  const quantosSms = (n) => (n <= 160 ? 1 : Math.ceil(n / 150));
+  const textoDaConta = (n) => (n <= 160 ? `${n} / 160` : `${n} / ${MAX_MENSAGEM} · sai em cerca de ${quantosSms(n)} SMS`);
+  function contar() {
+    const mensagem = semAcentos($('texto').value.trim());
+    $('conta').textContent = textoDaConta(mensagem.length);
+    $('conta').className = 'conta' + (mensagem.length > MAX_MENSAGEM ? ' demais' : '');
+    $('destinatarios').textContent = emPalavras(quantos());
+    $('btnEnviar').disabled = mensagem.length === 0 || mensagem.length > MAX_MENSAGEM || quantos() === 0;
+    $('previa').textContent = mensagem;
+  }
+  $('texto').addEventListener('input', contar);
+
+  let palavraUsada = ''; // se a mensagem enviada for esta, fica registada como Palavra do dia e nao como aviso
+  async function usarPalavraDeHoje() {
+    try {
+      palavraUsada = (await api('GET', '/versiculo-do-dia')).sms;
+      $('texto').value = palavraUsada;
+      contar();
+      $('texto').focus();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  }
+  $('btnPalavra').addEventListener('click', usarPalavraDeHoje);
+  $('btnPalavraInicio').addEventListener('click', () => { irPara('mensagens'); usarPalavraDeHoje(); });
+  $('btnEscreverInicio').addEventListener('click', () => { irPara('mensagens'); $('texto').focus(); });
+
+  $('formMensagem').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    const mensagem = semAcentos($('texto').value.trim());
+    const alguns = paraAlguns();
+    const ids = pessoas.filter((p) => recebemSms(p) && escolhidos.has(p.id)).map((p) => p.id);
+    const titulo = alguns ? `Enviar a ${emPalavras(ids.length)}?` : `Enviar a todos (${emPalavras(pessoasActivas)})?`;
+    if (!(await confirmar(titulo, 'Esta mensagem vai seguir por SMS:', mensagem, 'Enviar agora'))) return;
+    $('btnEnviar').disabled = true;
+    try {
+      const resultado = await api('POST', '/broadcast', { mensagem, ...(alguns ? { contacto_ids: ids } : {}), ...(mensagem === semAcentos(palavraUsada.trim()) ? { tipo: 'palavra' } : {}) });
+      avisar(`Enviado a ${resultado.enviados} de ${emPalavras(resultado.total)}.`, resultado.falhados ? 'erro' : 'certo');
+      $('texto').value = '';
+      carregarNumeros();
+      carregarEnviadas().catch(() => {});
+    } catch (erro) { avisar(erro.message, 'erro'); }
+    contar();
+  });
+
+  // ---------------------------------------------------------------- Holyrics
+  const holyrics = () => ({ url: localStorage.getItem('semente-holyrics-url') || '', token: localStorage.getItem('semente-holyrics-token') || '' });
+  const pedirHolyrics = () => api('POST', '/holyrics/actual', holyrics());
+
+  function estadoHolyrics(texto, classe = '') {
+    $('estadoHolyrics').textContent = texto;
+    $('estadoHolyrics').className = 'etiqueta ' + classe;
+  }
+
+  function mostrarHolyrics() {
+    const { url, token } = holyrics();
+    $('holyricsUrl').value = url;
+    $('holyricsToken').value = token;
+    $('btnHolyrics').hidden = !(url && token);
+    estadoHolyrics(url && token ? 'Configurado' : 'Desligado');
+  }
+
+  $('formHolyrics').addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    localStorage.setItem('semente-holyrics-url', $('holyricsUrl').value.trim());
+    localStorage.setItem('semente-holyrics-token', $('holyricsToken').value.trim());
+    mostrarHolyrics();
+    if ($('btnHolyrics').hidden) return;
+    try {
+      const actual = await pedirHolyrics();
+      estadoHolyrics('Ligado', 'activo');
+      avisar(actual ? `Holyrics ligado. No ecrã: ${actual.nome}` : 'Holyrics ligado. Nada no ecrã agora.', 'certo');
+    } catch (erro) {
+      estadoHolyrics('Sem ligação', 'fora');
+      avisar(erro.message, 'erro');
+    }
+  });
+
+  $('btnHolyrics').addEventListener('click', async () => {
+    try {
+      const actual = await pedirHolyrics();
+      if (!actual) return avisar('O Holyrics não está a mostrar nada agora.');
+      $('texto').value = actual.sms;
+      contar();
+    } catch (erro) { avisar(erro.message, 'erro'); }
+  });
+
+  mostrarHolyrics();
+  contar();
+  if (passe) entrar();
+})();
+</script>
+<script>
+  // Modo claro / escuro: a escolha fica guardada neste navegador ate ser trocada outra vez
+  for (const botao of document.querySelectorAll('[data-tema-trocar]')) {
+    botao.addEventListener('click', () => {
+      const escuro = document.documentElement.dataset.tema !== 'escuro';
+      if (escuro) document.documentElement.dataset.tema = 'escuro'; else delete document.documentElement.dataset.tema;
+      try { localStorage.setItem('semente-tema', escuro ? 'escuro' : 'claro'); } catch (erro) { /* sem memoria: vale so ate fechar */ }
+    });
+  }
+</script>
+</body>
+</html>
