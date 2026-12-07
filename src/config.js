@@ -17,12 +17,13 @@ if (emFalta.length > 0) {
 module.exports = {
   porta: Number(process.env.PORTA) || 3000,
   urlPublica: (process.env.URL_PUBLICA || '').replace(/\/$/, ''),
-  bd: {
+    bd: {
     host: process.env.BD_HOST,
     port: Number(process.env.BD_PORTA) || 3306,
     user: process.env.BD_UTILIZADOR,
     password: process.env.BD_SENHA || '',
     database: process.env.BD_NOME,
+    ssl: process.env.BD_SSL === 'true' ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
   },
   atUtilizador: process.env.AT_UTILIZADOR || 'sandbox',
   atChave: process.env.AT_CHAVE || '',
